@@ -9,13 +9,8 @@ learner that cannot be reached is a request that goes through.
 """
 
 import json
-import pathlib
-import sys
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import (
     FAILING,
     GREEN,

@@ -136,13 +136,13 @@ release tagged as `v<version>`.
   IBAN rule: 413 lines that print a table and assert nothing, and none of them
   defines a test function — so pytest imported and ran all three on every
   collection, a quarter of a second of it warm, and captured the eighteen lines
-  each printed. One carried an absolute `sys.path` to a single checkout
-  (`/mnt/data2/dev/develop/llm-router-plugins`), and two built `FastMasker`
-  instances and poked `_rules_cache = None` at module scope. They move to
-  `scripts/maskers/` as `iban_patterns.py`, `iban_masking.py` and
-  `iban_separators.py`, each with a `main()` and a `__main__` guard like every
-  other entry point in `scripts/`, and each docstring saying what it prints and
-  why it is not a test. The bodies come across byte for byte apart from two
+  each printed. Two of them carried an absolute `sys.path` to a single
+  checkout (`/mnt/data2/dev/develop/llm-router-plugins`), and both built
+  `FastMasker` instances and poked `_rules_cache = None` at module scope.
+  They move to `scripts/maskers/` as `iban_patterns.py`, `iban_masking.py`
+  and `iban_separators.py`, each with a `main()` and a `__main__` guard like
+  every other entry point in `scripts/`, and each docstring saying what it
+  prints and why it is not a test. The bodies come across byte for byte apart from two
   locals a loop computed and never read, and running the first one after the move
   turned up what the pattern had been hiding: its replicated spaced/dashed
   expression carried one parenthesis too many, so it did not compile, and the
@@ -152,6 +152,39 @@ release tagged as `v<version>`.
   unmasked, and a dashed one is caught by `TRANSACTION_REF` rather than by
   `BANK_ACCOUNT` — which is the sort of thing a table in captured stdout says and
   an absent assertion never did.
+
+- **The suites stop installing the checkout onto `sys.path`.** Thirty-seven of
+  the 47 test modules opened with a `sys.path.insert` that named the checkout
+  the package would be imported from: `insert(0, .../parent.parent)` in one,
+  the same path three directories up spelled out with nested `os.path.dirname`
+  in another, and `/mnt/data2/dev/develop/llm-router-plugins` as a literal
+  string in a third. Pytest had nothing left to resolve once the repository
+  root went on the path in `[tool.pytest.ini_options]`, so the 39 statements
+  were ceremony — and every one of them dragged a `# noqa: E402` behind it to
+  keep the linter quiet about the imports that followed. All 39 go, with the 26
+  directives beside them: 179 lines removed from the suite against 24 added.
+  The two IBAN scripts keep one, correctly — a script run on its own has no
+  pytest to put the checkout on the path, and both now spell it `parents[2]`
+  from `__file__` instead of the literal the test files carried.
+
+  With the bootstraps gone ruff is finally allowed to say where an import sits,
+  so `"tests/*" = ["E402"]` comes out of `per-file-ignores`. That leaves one
+  file that had parked a constant between two imports — `DATASET` in
+  `test_agentic_knowledge_tune.py` — which moves below them. The two modules
+  importing the sibling `agentic_knowledge_support` keep working: pytest
+  prepends the test directory when there is no `__init__.py` beside the tests,
+  which is the rule those bootstraps were reimplementing by hand.
+
+  The stale directives that the removal makes visible are cleared with it — 21
+  across the tree, 15 of them going. Eight are `E501` in the tests, there for
+  import lines black has since reflowed; five are in two modules that re-export
+  or guard an import. The other eight stay, and the reason is worth writing
+  down: `noqa: PLC0415` and `noqa: SLF001` are directives for *pylint's* rules,
+  and ruff calls them stale precisely because `PLC` and `SLF` are not in its
+  selection. The audit carries a trap of its own — `ruff check --select RUF100`
+  replaces `lint.select` rather than adding to it, so every `noqa` in the tree
+  reads as non-enabled; `RUF100` has to join the configured selection for the
+  run to mean anything.
 
 ### Fixed
 

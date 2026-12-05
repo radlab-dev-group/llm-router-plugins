@@ -11,11 +11,8 @@ or cannot be reached, costs a metric and never a request.
 import datetime
 import json
 import pathlib
-import sys
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.metrics import (
     FIELDS,

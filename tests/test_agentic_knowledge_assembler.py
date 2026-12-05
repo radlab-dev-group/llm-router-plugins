@@ -9,13 +9,8 @@ nothing, so there is nothing to inject.
 """
 
 import datetime
-import pathlib
-import sys
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import knowledge_config, store_hit
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (

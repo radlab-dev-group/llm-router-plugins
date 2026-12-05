@@ -42,8 +42,6 @@ select = ["E", "F", "W", "I", "B", "C4", "SIM"]
 [tool.ruff.lint.per-file-ignores]
 # Intentional re-exports with inherently long import paths.
 "llm_router_plugins/maskers/fast_masker/rules/__init__.py" = ["E501"]
-# Imports follow the sys.path bootstrap these suites carry.
-"tests/*" = ["E402"]
 
 [tool.bandit]
 skips = ["B101", "B110", "B112"]

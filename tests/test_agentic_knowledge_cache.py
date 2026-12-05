@@ -7,11 +7,6 @@ itself.  The in-memory cache is used when Redis is unavailable; the lookup
 limiter bounds how much work one generation may cause in this process.
 """
 
-import pathlib
-import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
     KnowledgeContext,
 )

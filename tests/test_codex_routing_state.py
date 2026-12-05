@@ -12,8 +12,6 @@ from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 import pytest
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.classifier import (
@@ -40,7 +38,7 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     RedisConnectionSettings,
     RedisRoutingStateStore,
     SessionRoutingState,
-    _result,  # noqa: E402
+    _result,
     build_state_store,
     connection_from_env,
     memory_config_from_raw,

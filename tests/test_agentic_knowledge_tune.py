@@ -14,11 +14,8 @@ for.
 
 import json
 import pathlib
-import sys
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.tune import (
     _apply,
@@ -30,12 +27,12 @@ from llm_router_plugins.cli.plugins.utils.agentic_knowledge.tune import (
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.evaluation import (
+    load_sessions,
+)
 
 DATASET = (
     pathlib.Path(__file__).resolve().parent / "data" / "agentic_knowledge_eval.json"
-)
-from llm_router_plugins.utils.knowledge.agentic_knowledge.evaluation import (
-    load_sessions,
 )
 
 

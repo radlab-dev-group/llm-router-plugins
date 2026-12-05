@@ -6,10 +6,7 @@ Redis, and degrade to a status (never an exception) when Redis is missing or
 misbehaving.
 """
 
-import pathlib
 import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from agentic_knowledge_support import FakeRedis, knowledge_event
 

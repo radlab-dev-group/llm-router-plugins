@@ -12,13 +12,8 @@ pays for before the chunks a query happens to find).
 
 import datetime
 import os
-import pathlib
-import sys
 
-sys.path.insert(1, str(pathlib.Path(__file__).resolve().parent.parent))
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-
-from agentic_knowledge_support import (  # noqa: E402
+from agentic_knowledge_support import (
     FakePublisher,
     FakeRedis,
     FakeStore,
@@ -28,26 +23,26 @@ from agentic_knowledge_support import (  # noqa: E402
     store_hit,
 )
 
-from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (  # noqa: E402,E501
+from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
     DOC_CONTEXT_TITLE,
     ContextAssembler,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (  # noqa: E402,E501
+from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (
     DocContext,
     DocContextStore,
     DocFile,
     build_doc_context,
     render_doc_context,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (  # noqa: E402,E501
+from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
     DocsIndexer,
     DocsScanState,
     document_headings,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (  # noqa: E402,E501
+from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
     build_document_text,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (  # noqa: E402
+from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
     STATUS_OK,
     SearchResult,
 )

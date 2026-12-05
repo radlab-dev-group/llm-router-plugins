@@ -8,11 +8,8 @@ Run with:
 import json
 import os
 import pathlib
-import sys
 
 # Ensure the package root is on sys.path so imports work without install.
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
-
 import pytest
 
 from llm_router_plugins.utils.routing.simple_semantic import (

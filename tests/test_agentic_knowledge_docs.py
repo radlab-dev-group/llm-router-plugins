@@ -16,14 +16,9 @@ import hashlib
 import inspect
 import os
 import pathlib
-import sys
 
 import pytest
-
-sys.path.insert(1, str(pathlib.Path(__file__).resolve().parent.parent))
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-
-from agentic_knowledge_support import (  # noqa: E402
+from agentic_knowledge_support import (
     FakePublisher,
     FakeRedis,
     FakeSSE,
@@ -33,16 +28,16 @@ from agentic_knowledge_support import (  # noqa: E402
     knowledge_config,
 )
 
-from llm_router_plugins.cli.plugins.utils.agentic_knowledge.worker import (  # noqa: E402,E501
+from llm_router_plugins.cli.plugins.utils.agentic_knowledge.worker import (
     KnowledgeIndexWorker,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge import (  # noqa: E402
+from llm_router_plugins.utils.knowledge.agentic_knowledge import (
     AgenticKnowledgePlugin,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (  # noqa: E402
+from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
     InMemoryContextCache,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (  # noqa: E402,E501
+from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
     CONTROL_DOCS_PRUNE,
 )
 

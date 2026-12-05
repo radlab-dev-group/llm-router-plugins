@@ -9,9 +9,6 @@ policy raises rather than silently falling back.
 
 import dataclasses
 import pathlib
-import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import pytest
 from agentic_knowledge_support import knowledge_config
@@ -505,7 +502,6 @@ def test_the_retrieval_legs_are_hybrid_and_reranked():
 def test_both_retrieval_legs_are_written_in_the_bundled_policy():
     """A switch an operator cannot see in the policy is a switch they lack."""
     import json
-    import pathlib
 
     path = (
         pathlib.Path(__file__).resolve().parents[1]
@@ -664,7 +660,6 @@ def test_every_mode_the_router_can_emit_has_a_policy_that_reads_something():
     point of the review block is the repository's own rules.
     """
     import json
-    import pathlib
 
     from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
         AgenticKnowledgeConfig,

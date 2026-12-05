@@ -6,11 +6,6 @@ the builder also does the bookkeeping the engine cannot: the archive lives in
 its own collection and is restricted to the current thread.
 """
 
-import pathlib
-import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import (
     codex_payload,
     knowledge_config,
@@ -407,7 +402,7 @@ def test_the_documentation_query_names_the_files_and_their_stems():
         codex_payload,
     )
 
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.codex import (  # noqa: E501
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.codex import (
         CodexAgentAdapter,
     )
 

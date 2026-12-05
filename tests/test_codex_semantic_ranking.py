@@ -3,11 +3,8 @@
 import json
 import math
 import pathlib
-import sys
 from types import SimpleNamespace
 from unittest.mock import Mock, call
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import numpy as np
 import pytest

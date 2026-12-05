@@ -31,15 +31,15 @@ MAGENTA = "\033[35m"
 
 # Lazy imports – only needed when the feature is enabled.
 from llm_router_plugins.core.utils import read_files_from_dir  # noqa: E402
-from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401,E402
+from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: E402
     USE_LANGCHAIN_RAG,
 )
 
 if USE_LANGCHAIN_RAG:
     try:
-        from langchain_community.vectorstores import FAISS  # noqa: F401,E402
+        from langchain_community.vectorstores import FAISS  # noqa: F401
 
-        from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401,E402
+        from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401
             LANGCHAIN_RAG_CHUNK_OVERLAP,
             LANGCHAIN_RAG_CHUNK_SIZE,
             LANGCHAIN_RAG_COLLECTION,
@@ -52,7 +52,7 @@ if USE_LANGCHAIN_RAG:
         sys.stderr.write(f"Failed to import LangChainRAG utilities: {exc}\n")
         sys.exit(1)
 
-    from llm_router_plugins.utils.rag.langchain_plugin import (  # noqa: E402
+    from llm_router_plugins.utils.rag.langchain_plugin import (
         LangchainRAGPlugin,
     )
 

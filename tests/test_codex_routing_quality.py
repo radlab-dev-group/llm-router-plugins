@@ -8,8 +8,6 @@ import sys
 from dataclasses import replace
 from types import SimpleNamespace
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 import pytest
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.config import (

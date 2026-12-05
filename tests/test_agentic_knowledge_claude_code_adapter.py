@@ -7,11 +7,6 @@ knowledge into ``system``.  It does not mine episodes or escalate, and a
 request it cannot serve comes back unchanged.
 """
 
-import pathlib
-import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import (
     FakePublisher,
     FakeStore,

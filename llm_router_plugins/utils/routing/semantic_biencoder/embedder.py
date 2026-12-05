@@ -8,7 +8,7 @@ re-exports it so that existing imports of
 ``llm_router_plugins.utils.routing.semantic_biencoder.embedder`` keep working.
 """
 
-from llm_router_plugins.utils.routing.embedder import (  # noqa: F401
+from llm_router_plugins.utils.routing.embedder import (
     EmbeddingRouter,
     EmbeddingRouterConfig,
 )

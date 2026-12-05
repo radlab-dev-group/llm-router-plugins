@@ -7,14 +7,9 @@ signal and the mode policy.  It must be deterministic and safe to apply: an
 action other than escalate leaves the model alone.
 """
 
-import pathlib
-import sys
 from dataclasses import replace
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import knowledge_config
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (

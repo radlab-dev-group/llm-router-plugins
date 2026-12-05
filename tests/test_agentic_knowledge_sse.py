@@ -12,12 +12,9 @@ path is keyed ``relative_filepath`` in the reformatted answer the endpoint
 serves and ``relative_path`` in the unreformatted row.
 """
 
-import pathlib
 import sys
 import time
 import types
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
     REASON_MEMO,

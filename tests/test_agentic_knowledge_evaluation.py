@@ -9,9 +9,6 @@ helped" must not quietly mean "already knew the answer".
 import copy
 import pathlib
 import random
-import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from agentic_knowledge_support import knowledge_config
 
