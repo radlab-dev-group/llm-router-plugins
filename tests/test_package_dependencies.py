@@ -78,11 +78,14 @@ def declared():
     """Every package name the distribution can install."""
     required = _setup_keyword("install_requires")
     extras = _setup_keyword("extras_require")
-    names = set()
-    for spec in list(required) + [
-        spec for group in extras.values() for spec in group
-    ]:
-        names.add(_distribution_name(spec))
+    names = {_distribution_name(spec) for spec in required}
+    for group_name, group in extras.items():
+        # ``dev`` installs the test runner and the tools CI gates on, none of
+        # which a module may import: it stays out of the set a bare import is
+        # checked against, so adding a tool cannot license it as a dependency.
+        if group_name == "dev":
+            continue
+        names.update(_distribution_name(spec) for spec in group)
     return {
         "required": {_distribution_name(spec) for spec in required},
         "all": names,

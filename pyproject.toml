@@ -1,6 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+# ---------------------------------------------------------------- formatting --
+# Black owns the shape of the code and wraps it at 85 columns.  The linters
+# below read a 100-column ceiling instead: black cannot split a long docstring,
+# comment, URL or string literal, and a rule that reports those turns every one
+# of them into a `# noqa`.  Two numbers, two jobs — 85 is what black writes,
+# 100 is what the linters accept.
 [tool.black]
 line-length = 85
-target-version = ['py310', 'py311', 'py312']
+target-version = ["py310", "py311", "py312"]
 include = '\.pyi?$'
 exclude = '''
 /(
@@ -15,5 +25,43 @@ exclude = '''
 )/
 '''
 
+# ------------------------------------------------------------------- linting --
+# Ruff replaces flake8 (the `[flake8]` sections of setup.cfg and tox.ini are
+# gone with it) and is the linter CI gates on.  The selection is pyflakes +
+# pycodestyle, isort, bugbear, comprehensions and simplify: the rules that name
+# a defect rather than a preference.  `UP` is deliberately absent — pyupgrade
+# would ask for 1700 PEP 585/604 rewrites of `Dict`/`Optional` — and `RUF`
+# stays off because its rules overlap the selection above.
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "C4", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Intentional re-exports with inherently long import paths.
+"llm_router_plugins/maskers/fast_masker/rules/__init__.py" = ["E501"]
+# Imports follow the sys.path bootstrap these suites carry.
+"tests/*" = ["E402"]
+
 [tool.bandit]
 skips = ["B101", "B110", "B112"]
+
+# --------------------------------------------------------------------- typing --
+# `strict` is the target, not yet a gate: 407 errors stand across 79 of the 137
+# modules, so CI reports the count instead of failing on it.  The bulk are the
+# strict-only rules (untyped definitions and calls, generic parameters,
+# `warn_return_any`); the ~150 that survive a relaxed baseline are the arg-type,
+# union-attr and operator errors, which are the ones worth reading.
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = false
+strict = true
+
+# ---------------------------------------------------------------------- tests --
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The suite imports the package from a checkout, so a test run needs neither an
+# install nor the sys.path bootstrap the suites used to carry.
+pythonpath = ["."]

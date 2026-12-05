@@ -66,6 +66,19 @@ setup(
             "sse-lib>=0.1.0",
             "redis>=5",
         ],
+        # The test runner and the tools whose configuration lives in
+        # pyproject.toml.  Pinned at the floor a config format needs, not at a
+        # release: these are development tools, and nothing imports them.
+        "dev": [
+            "pytest>=7",
+            "black>=24",
+            "ruff>=0.4",
+            "pylint>=3",
+            "bandit>=1.7",
+            "mypy>=1.8",
+            "build",
+            "twine",
+        ],
     },
     entry_points={
         "console_scripts": [
