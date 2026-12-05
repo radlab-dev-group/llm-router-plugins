@@ -67,6 +67,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from llm_router_plugins.utils.config_primitives import parse_boolean
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     KnowledgeEvent,
 )
@@ -1566,10 +1567,6 @@ def _default_consumer() -> str:
     return f"worker-{int(time.time())}-{os.getpid()}"
 
 
-#: Values an operator writes for "on" in the router's run script.
-_ON_VALUES: Tuple[str, ...] = ("1", "true", "yes", "on")
-
-
 def _describe(exc: BaseException) -> str:
     """
     Name a failure the way an operator can act on it.
@@ -1612,8 +1609,7 @@ def _log_level(explicit: Optional[str]) -> Tuple[int, str]:
         (
             (
                 "DEBUG"
-                if str(os.environ.get("LLM_ROUTER_IN_DEBUG", "")).strip().lower()
-                in _ON_VALUES
+                if parse_boolean(os.environ.get("LLM_ROUTER_IN_DEBUG")) is True
                 else None
             ),
             "LLM_ROUTER_IN_DEBUG",

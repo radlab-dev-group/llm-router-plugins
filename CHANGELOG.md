@@ -71,6 +71,37 @@ release tagged as `v<version>`.
   and the suite reads the same before and after: 2520 passed, 10 failed, 20
   skipped, 23 errors, both runs.
 
+- **The vocabulary of a setting is written down once.** A deployment states a
+  setting either as a key in a JSON config or as a variable in the process's
+  environment, and the two arrive in different shapes — a JSON `true`, an
+  environment `"yes"`, a count that is the string `"900"` — so every layer that
+  reads settings had to answer the same three questions for itself, and each
+  answered them its own way. The boolean word table appeared in five places across
+  four modules; "an integer limit" was written twice, once truncating `1.9` to `1`
+  and once refusing it; and the two fraction validators disagreed on whether `1.0`
+  is allowed, one taking `[0, 1]` and the other `[0, 1)`.
+  `llm_router_plugins/utils/config_primitives.py` is the one place the answers are
+  written: `parse_boolean`, `boolean`, `number`, `integer`, `positive`,
+  `positive_number`, `non_negative` and `fraction`, each taking the dotted path of
+  the setting so that the `ValueError` names what an operator has to edit —
+  `settings.memory.ttl_seconds`, `LLM_…_MEMORY_TTL_SECONDS` — rather than the
+  function that noticed. Three behaviours move with the merge, and each keeps the
+  better of the two that existed: only a `bool` and a `str` are booleans, because
+  `str(1)` is `"1"` and reading numbers would take `1` for true while refusing `2`;
+  a count that is not whole is an error rather than a truncation, since `1.9` read
+  as `1` quietly halves the budget it names; and `settings.memory.decision_switch_margin`
+  gains the point `1.0` it used to be refused for, a threshold being read against a
+  score that reaches its own bound. Two docstrings that lied are corrected:
+  `_env_int` claimed to fall back to the default when a variable did not parse — it
+  raised, and raising is what an operator who wrote `MEMORY_TTL_SECONDS=90s` asked
+  for — and `_env_float` claimed to read a *positive* float, a bound it never
+  checked and that `validate_connection` checks one layer down, where the message
+  can name the setting instead of the variable. What is deliberately not in the
+  module is a decoder that answers a default instead of raising, because a routing
+  path must never fail on a malformed Redis reply, and an override lookup that
+  answers `None` for an unset variable, because "not stated" and "stated as zero"
+  are different answers.
+
 ### Fixed
 
 - **A fresh install of the plugins no longer needs the application that ships

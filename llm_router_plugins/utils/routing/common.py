@@ -21,15 +21,11 @@ import os
 import pathlib
 from typing import Any, ClassVar, Collection, Dict, Optional, TypeVar
 
+from llm_router_plugins.utils.config_primitives import parse_boolean
 from llm_router_plugins.utils.routing.embedder import (
     EmbeddingRouter,
     EmbeddingRouterConfig,
 )
-
-# Accepted textual representations of booleans coming from env vars.
-_BOOL_TRUE_VALUES = ("1", "true", "yes", "on")
-_BOOL_FALSE_VALUES = ("0", "false", "no", "off")
-
 
 # Self-type of the config base, so that ``from_file``/``from_json`` return the
 # concrete subclass they are called on instead of ``RoutingConfigBase``.
@@ -287,8 +283,10 @@ def env_bool(prefix: str, suffix: str, logger: Any = None) -> Optional[bool]:
     """
     Read a boolean-typed environment variable ``{prefix}{suffix}``.
 
-    Accepted true values: ``1``, ``true``, ``yes``, ``on``; accepted false
-    values: ``0``, ``false``, ``no``, ``off`` (case-insensitive).
+    The words accepted are the ones in
+    :data:`~llm_router_plugins.utils.config_primitives.BOOLEAN_TRUE_VALUES` and
+    :data:`~llm_router_plugins.utils.config_primitives.BOOLEAN_FALSE_VALUES`, in
+    any case.
 
     Parameters
     ----------
@@ -308,11 +306,9 @@ def env_bool(prefix: str, suffix: str, logger: Any = None) -> Optional[bool]:
     value = os.getenv(f"{prefix}{suffix}")
     if value is None:
         return None
-    lowered = value.strip().lower()
-    if lowered in _BOOL_TRUE_VALUES:
-        return True
-    if lowered in _BOOL_FALSE_VALUES:
-        return False
+    parsed = parse_boolean(value)
+    if parsed is not None:
+        return parsed
     if logger:
         logger.warning(
             "Ignoring unrecognized %s%s value '%s'", prefix, suffix, value
