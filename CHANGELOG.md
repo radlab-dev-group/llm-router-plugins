@@ -131,6 +131,28 @@ release tagged as `v<version>`.
   idempotence, the optional logger, the messages, the wiring of all three layers,
   and what each layer's `apply` does with the instances it resolved.
 
+- **Three files named `test_*` held no test.** `tests/test_iban_debug.py`,
+  `test_iban_full.py` and `test_iban_masking.py` are development checks for the
+  IBAN rule: 413 lines that print a table and assert nothing, and none of them
+  defines a test function — so pytest imported and ran all three on every
+  collection, a quarter of a second of it warm, and captured the eighteen lines
+  each printed. One carried an absolute `sys.path` to a single checkout
+  (`/mnt/data2/dev/develop/llm-router-plugins`), and two built `FastMasker`
+  instances and poked `_rules_cache = None` at module scope. They move to
+  `scripts/maskers/` as `iban_patterns.py`, `iban_masking.py` and
+  `iban_separators.py`, each with a `main()` and a `__main__` guard like every
+  other entry point in `scripts/`, and each docstring saying what it prints and
+  why it is not a test. The bodies come across byte for byte apart from two
+  locals a loop computed and never read, and running the first one after the move
+  turned up what the pattern had been hiding: its replicated spaced/dashed
+  expression carried one parenthesis too many, so it did not compile, and the
+  whole spaced/dashed half of its report had been the line
+  `Spaced/dashed compile error` for as long as it had been there. The report it
+  prints is worth reading — a spaced and a compact Polish IBAN come back
+  unmasked, and a dashed one is caught by `TRANSACTION_REF` rather than by
+  `BANK_ACCOUNT` — which is the sort of thing a table in captured stdout says and
+  an absent assertion never did.
+
 ### Fixed
 
 - **A fresh install of the plugins no longer needs the application that ships
