@@ -13,6 +13,7 @@ from agentic_knowledge_support import (
     FakeSSE,
     knowledge_config,
     knowledge_event,
+    knowledge_masking_config,
     stream_message,
 )
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.worker import (
@@ -214,7 +215,7 @@ def test_upload_failure_retries_all_files():
 def test_masking_failure_never_uploads_the_file(target):
     sse = UploadSSE()
     redis = FakeRedis()
-    worker = make_worker(sse, redis)
+    worker = make_worker(sse, redis, config=knowledge_masking_config())
     masker = worker._get_masker()
 
     class BrokenMasker:
@@ -235,7 +236,7 @@ def test_upload_masks_body_and_metadata():
         metadata={"contact": "jane@example.com", "thread_id": "thread-1"},
     )
     sse = UploadSSE()
-    make_worker(sse).index_event(event)
+    make_worker(sse, config=knowledge_masking_config()).index_event(event)
     assert "jane@example.com" not in repr(sse.uploads)
     assert (
         sse.uploads[0][3][sse.uploads[0][1][0][0]]["options"]["thread_id"]

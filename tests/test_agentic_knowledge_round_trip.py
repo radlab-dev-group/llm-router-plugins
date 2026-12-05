@@ -84,9 +84,12 @@ def _worker():
 
 
 def _config():
-    from agentic_knowledge_support import knowledge_config
+    from agentic_knowledge_support import knowledge_masking_config
 
-    return knowledge_config()
+    # This file walks a document through the worker's masking on purpose, so
+    # the switch the masking hangs off is on here rather than inherited from
+    # whatever the write path's default is.
+    return knowledge_masking_config()
 
 
 def _indexed(raw_output):

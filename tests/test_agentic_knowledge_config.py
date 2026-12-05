@@ -911,3 +911,35 @@ def test_the_environment_reads_a_timeout_above_the_old_ceiling(monkeypatch):
     config = knowledge_config().override_from_env()
     assert config.sse_timeout_seconds == 40.0
     assert config.read_timeout_seconds == 50.0
+
+
+def test_index_masking_ships_off():
+    """
+    The write path's masker is an opt-in, not a default.
+
+    It is a PII scrubber rather than a text normaliser, and on prose it is not
+    neutral: an IBAN anchor reads a two-letter word as a country code, consumes
+    the words behind it up to that country's account length, and skips the
+    checksum that would have refused it whenever an ``x`` falls inside the run.
+    The mappings are thrown away once the document is masked, so the sentence
+    comes back with a hole in it — and the hole is what the next agent reads.
+    """
+    assert AgenticKnowledgeConfig.from_file().index_masking_enabled is False
+
+
+def test_index_masking_is_a_switch_of_the_policy():
+    """A policy file can carry the switch, like every other write setting."""
+    config = AgenticKnowledgeConfig.from_json(
+        '{"write": {"index_masking_enabled": true}}'
+    )
+    assert config.index_masking_enabled is True
+
+
+def test_index_masking_comes_from_the_environment(monkeypatch):
+    """The scrubbing is turned on per deployment, without editing a policy."""
+    monkeypatch.setenv(
+        f"{AGENTIC_KNOWLEDGE_ENV_PREFIX}INDEX_MASKING_ENABLED", "true"
+    )
+    config = AgenticKnowledgeConfig.from_file()
+    config.override_from_env()
+    assert config.index_masking_enabled is True

@@ -11,7 +11,11 @@ The worker owns the whole writing lifecycle:
 * it reads the stream with a consumer group, so several workers share the load
   and a crashed one's messages are redelivered, not lost;
 * it masks every document (``FastMasker``) and throws the mappings away — the
-  knowledge base is read by models, and re-identification is not on its path;
+  knowledge base is read by models, and re-identification is not on its path.
+  Masking is opt-in (``…_INDEX_MASKING_ENABLED``, off by default), because the
+  masker is not neutral on prose: an IBAN anchor reads a two-letter word as a
+  country code and consumes the words behind it, so a document indexed with it
+  can carry a hole in the middle of a sentence;
 * it creates the target collection on first use, with the embedder, reranker
   and chunking the operator configured for *this* process (the proxy needs none
   of them), and repeats that same chunking on every indexing call, because a
@@ -20,7 +24,9 @@ The worker owns the whole writing lifecycle:
 * it retires old documents: archived windows expire on their own clock.
 
 Masking has one rule the rest of the layer depends on: a value the reader
-filters on is never masked.  The engine's metadata ``eq`` is exact string
+filters on is never masked.  The rule holds whenever the masker runs; with the
+switch off nothing is rewritten, and it holds for free.  The engine's metadata
+``eq`` is exact string
 equality and the reader filters with the raw thread id, so a thread id the
 masker turned into a token matches nothing — with ``status: ok`` and no hits,
 which is the worst way to fail.  See :meth:`KnowledgeIndexWorker._mask_metadata`
@@ -674,8 +680,9 @@ class KnowledgeIndexWorker:
         """Upload whole documentation files; mined events remain structured texts.
 
         The snapshots came through the stream, so the worker does not reopen
-        repository paths.  Attachments are masked UTF-8 held in memory, with
-        metadata carried separately through the SSE library's file contract.
+        repository paths.  Attachments are UTF-8 held in memory — masked when
+        the write path's masking switch is on — with metadata carried
+        separately through the SSE library's file contract.
         Repeated deliveries share one attachment but keep their own ACKs.
         """
         client = self._sse_client()
@@ -709,7 +716,8 @@ class KnowledgeIndexWorker:
 
     def _prepare(self, event: KnowledgeEvent) -> str:
         """
-        Return the text to index: masked knowledge under a rebuilt header.
+        Return the text to index: the document under a rebuilt header, masked
+        when the write path's masking switch is on.
 
         The header is machine-readable — the reader parses the kind, the day
         and the signature digest out of it — so it is not passed through the
@@ -717,6 +725,8 @@ class KnowledgeIndexWorker:
         email-shaped run into ``{EMAIL_…}``, leaving the reader nothing to
         parse.  The knowledge body is masked, and the header is built again
         from the event's own fields, with only its free-text values masked.
+        With the switch off both the body and those values pass through as
+        they arrived, and the header is built from the same fields either way.
 
         Parameters
         ----------
@@ -870,8 +880,17 @@ class KnowledgeIndexWorker:
         return self._masker
 
     def _mask(self, text: str) -> str:
-        """Mask text or fail closed; the reverse mappings are discarded."""
-        if not text:
+        """
+        Mask text, or hand it through when the switch is off.
+
+        The reverse mappings are discarded on either path: the knowledge base
+        is read by models, and re-identification is not on its path.  Turning
+        the masker off is a decision about the text, not about the secret —
+        with it off an indexed sentence keeps every word it arrived with, and
+        the rule below about the filter keys holds for free, because nothing
+        is rewritten in the first place.
+        """
+        if not text or not self._config.index_masking_enabled:
             return text
         try:
             result = self._get_masker().mask_payload(text)
@@ -888,7 +907,12 @@ class KnowledgeIndexWorker:
 
     def _mask_metadata(self, metadata: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Mask every string in a metadata mapping, keeping its keys.
+        Mask every string in a metadata mapping, keeping its keys — or copy it
+        when the switch is off.
+
+        The copy is made on both paths: :meth:`_document` writes its own
+        fields into the mapping it is handed, and the event's metadata belongs
+        to the caller.
 
         The identity fields are not masked, because they are what the read path
         filters on: the engine's metadata ``eq`` compares with exact equality
@@ -904,6 +928,8 @@ class KnowledgeIndexWorker:
         header already makes in :meth:`_prepare`.
         """
         source = dict(metadata or {})
+        if not self._config.index_masking_enabled:
+            return source
         identity = {key: source.pop(key) for key in IDENTITY_KEYS if key in source}
         try:
             result = self._get_masker().mask_payload(source)

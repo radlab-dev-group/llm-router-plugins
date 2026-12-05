@@ -170,6 +170,22 @@ release tagged as `v<version>`.
   scope that "learned nothing" can be read as "the corpus held no variation to learn
   from" rather than as a failure of the fit.
 
+### Changed
+- **Indexing stops masking by default; the scrubbing is an opt-in.** The worker ran
+  every document through `FastMasker` and threw the mappings away, which is the right
+  deal for a secret and the wrong one for a sentence: the IBAN anchor reads a
+  two-letter word as a country code (`must` is `MU`), consumes the words behind it up
+  to that country's account length, and — when an `x` falls inside the run, as the `x`
+  of `external` does — skips the checksum that would have refused it. A guide of this
+  repository's own came back as ``outbound content {BANK_ACCOUNT_…}nal policy``,
+  indexed with a hole in the middle of a sentence and no mapping to put the words
+  back, and the hole is what the next agent reads. Masking now hangs off
+  `write.index_masking_enabled` / `LLM_ROUTER_KNOWLEDGE_AGENTIC_INDEX_MASKING_ENABLED`,
+  default `false`: the body, the header's free-text values and the metadata are
+  written as they arrived, the masker is never constructed, and the rule that a value
+  the reader filters on is never masked holds for free. A deployment that indexes
+  documents it considers sensitive turns it on and pays for the damaged text.
+
 ### Fixed
 - **The attribution window no longer loses a verdict a turn early.** `_settle_feedback`
   popped the whole window on every request, so a turn that neither proved nor

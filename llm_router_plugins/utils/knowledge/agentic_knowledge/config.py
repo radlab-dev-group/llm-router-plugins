@@ -653,6 +653,18 @@ class AgenticKnowledgeConfig:
     max_stream_len: int = _DEFAULT_MAX_STREAM_LEN
     dedup_ttl_seconds: int = _DEFAULT_DEDUP_TTL_SECONDS
     max_patch_chars: int = _DEFAULT_MAX_PATCH_CHARS
+    #: Whether the worker masks a document before it indexes it.  Off by
+    #: default, and that is a decision rather than an omission: the masker is
+    #: a PII scrubber, not a text normaliser, and on prose it is not neutral.
+    #: An IBAN anchor reads a two-letter word as a country code, consumes the
+    #: words after it to the length of that country's account, and — when an
+    #: ``x`` happens to fall inside the run — skips the checksum that would
+    #: have refused it.  ``must be screened by a specific external policy``
+    #: comes back as one token, so a recipe or a documentation file is indexed
+    #: with a hole in its sentence, the mappings are thrown away, and the hole
+    #: is what the next agent reads.  A deployment that wants the scrubbing
+    #: pays for it in damaged text and turns it on here.
+    index_masking_enabled: bool = False
     #: Whether the end of a successfully verified episode is mined as a
     #: ``task_solution`` document: the end-to-end sequence of files, commands
     #: and diff behind the change, not only the one failure that got fixed.
@@ -900,6 +912,10 @@ class AgenticKnowledgeConfig:
                 write.get("max_patch_chars", _DEFAULT_MAX_PATCH_CHARS),
                 "write.max_patch_chars",
             ),
+            index_masking_enabled=_boolean(
+                write.get("index_masking_enabled", False),
+                "write.index_masking_enabled",
+            ),
             task_solutions_enabled=_boolean(
                 write.get("task_solutions_enabled", False),
                 "write.task_solutions_enabled",
@@ -1027,6 +1043,7 @@ class AgenticKnowledgeConfig:
             ("ENABLED", "enabled", _boolean),
             ("READ_ENABLED", "read_enabled", _boolean),
             ("WRITE_ENABLED", "write_enabled", _boolean),
+            ("INDEX_MASKING_ENABLED", "index_masking_enabled", _boolean),
             ("ESCALATION_ENABLED", "escalation_enabled", _boolean),
             ("LEARNING_ENABLED", "learning_enabled", _boolean),
             ("ARCHIVE_ENABLED", "archive_enabled", _boolean),

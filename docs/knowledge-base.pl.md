@@ -114,6 +114,11 @@ przewodnika.
   proxy na strumień Redisa w trakcie żądania;
   `llm-router-agentic-kb-worker` go maskuje i indeksuje, tworząc kolekcję
   repozytorium przy pierwszym użyciu.
+  Maskowanie jest opcjonalne
+  (`LLM_ROUTER_KNOWLEDGE_AGENTIC_INDEX_MASKING_ENABLED`, domyślnie wyłączone):
+  masker wycina dane osobowe, a nie normalizuje tekstu, i na prozie zjada zdania,
+  więc włącza go to wdrożenie, które indeksuje dokumenty uznane za wrażliwe, a to,
+  które indeksuje markdowny repozytorium, zostawia go wyłączony.
 - `session_archive` zapisywane jest tylko wtedy, gdy przez proxy przechodzi
   żądanie sklasyfikowane jako `compaction`; nie ma komendy, która by je
   wygenerowała.
