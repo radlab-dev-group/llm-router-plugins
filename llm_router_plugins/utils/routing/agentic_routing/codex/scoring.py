@@ -45,7 +45,6 @@ produces the same score.
 
 import math
 import re
-
 from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.config import (

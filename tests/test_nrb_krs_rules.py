@@ -14,15 +14,14 @@ sys.path.insert(
 
 import pytest  # noqa: F401,E402
 
-
-from llm_router_plugins.maskers.fast_masker.rules.nrb_rule import (
-    NrbRule,
+from llm_router_plugins.maskers.fast_masker.rules.eu_vat_rule import (
+    EuVatRule,
 )  # noqa: E402
 from llm_router_plugins.maskers.fast_masker.rules.krs_rule import (
     KrsRule,
 )  # noqa: E402
-from llm_router_plugins.maskers.fast_masker.rules.eu_vat_rule import (
-    EuVatRule,
+from llm_router_plugins.maskers.fast_masker.rules.nrb_rule import (
+    NrbRule,
 )  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -120,9 +119,7 @@ class TestNrbRule:
 # KRS tests
 # ---------------------------------------------------------------------------
 
-_VALID_KRS = (
-    "0000000013"  # 10 digits
-)
+_VALID_KRS = "0000000013"  # 10 digits
 _VALID_KRS_FORMATTED = "000-000-00-13"
 _VALID_KRS_MIXED = "000 000-00 13"
 
@@ -234,6 +231,7 @@ class TestKrsRule:
 # ---------------------------------------------------------------------------
 # EU VAT tests
 # ---------------------------------------------------------------------------
+
 
 class TestEuVatRule:
     def setup_method(self):

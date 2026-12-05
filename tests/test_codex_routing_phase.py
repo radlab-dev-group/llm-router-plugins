@@ -8,9 +8,9 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.phase import (
     collect_phase_evidence,
+    describe_activity,
     detect_phase,
     detect_phase_evidence,
-    describe_activity,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.phase_config import (
     CodexPhaseConfig,
@@ -898,6 +898,7 @@ def test_an_unrelated_here_document_stays_not_a_patch(rules):
 
 
 # ------------------------------------------------------- verification -----
+
 
 def test_a_verification_command_is_evidence_with_no_phase(rules):
     """A green build verifies for the miner and names no phase for routing.

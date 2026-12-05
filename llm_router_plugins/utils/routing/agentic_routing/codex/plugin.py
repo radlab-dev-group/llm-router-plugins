@@ -34,7 +34,6 @@ Example
 """
 
 import logging
-
 from dataclasses import replace
 from typing import Any, Dict, Optional
 

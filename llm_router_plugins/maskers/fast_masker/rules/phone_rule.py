@@ -3,7 +3,7 @@ Rule that masks Polish domestic phone numbers (9 digits).
 """
 
 import re
-from typing import Optional, Callable, Tuple, List
+from typing import Callable, List, Optional, Tuple
 
 from llm_router_plugins.maskers.fast_masker.rules.base_rule import (
     BaseRule,

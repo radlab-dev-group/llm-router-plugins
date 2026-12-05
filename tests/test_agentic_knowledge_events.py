@@ -6,18 +6,18 @@ Redis, and degrade to a status (never an exception) when Redis is missing or
 misbehaving.
 """
 
-import sys
 import pathlib
+import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from agentic_knowledge_support import FakeRedis, knowledge_event
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
-    KnowledgeEventPublisher,
     STATUS_OK,
     STATUS_PARTIAL,
     STATUS_UNAVAILABLE,
+    KnowledgeEventPublisher,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     RedisConnectionSettings,

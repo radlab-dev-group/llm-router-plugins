@@ -16,8 +16,8 @@ python -m \
     --query "What is LangChain?" --top_n 5
 """
 
-import sys
 import argparse
+import sys
 from pathlib import Path
 
 # -------------------------------------------------
@@ -37,16 +37,17 @@ from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401,E402
 
 if USE_LANGCHAIN_RAG:
     try:
-        from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401,E402
-            LangChainRAG,
-            LANGCHAIN_RAG_COLLECTION,
-            LANGCHAIN_RAG_EMBEDDER,
-            LANGCHAIN_RAG_DEVICE,
-            LANGCHAIN_RAG_CHUNK_SIZE,
-            LANGCHAIN_RAG_CHUNK_OVERLAP,
-            USE_LANGCHAIN_RAG,
-        )
         from langchain_community.vectorstores import FAISS  # noqa: F401,E402
+
+        from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401,E402
+            LANGCHAIN_RAG_CHUNK_OVERLAP,
+            LANGCHAIN_RAG_CHUNK_SIZE,
+            LANGCHAIN_RAG_COLLECTION,
+            LANGCHAIN_RAG_DEVICE,
+            LANGCHAIN_RAG_EMBEDDER,
+            USE_LANGCHAIN_RAG,
+            LangChainRAG,
+        )
     except Exception as exc:  # pragma: no cover
         sys.stderr.write(f"Failed to import LangChainRAG utilities: {exc}\n")
         sys.exit(1)

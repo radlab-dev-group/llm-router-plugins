@@ -2,15 +2,15 @@
 The plugin is wired into the utility registry under its own name.
 """
 
-import sys
 import pathlib
+import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from llm_router_plugins.utils.registry import MAIN_UTILS_REGISTRY
 from llm_router_plugins.utils.knowledge.agentic_knowledge import (
     AgenticKnowledgePlugin,
 )
+from llm_router_plugins.utils.registry import MAIN_UTILS_REGISTRY
 
 
 def test_plugin_is_registered_under_its_name():

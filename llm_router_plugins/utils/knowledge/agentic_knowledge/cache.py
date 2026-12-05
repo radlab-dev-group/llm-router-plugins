@@ -22,7 +22,6 @@ import dataclasses
 import json
 import threading
 import time
-
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -552,9 +551,7 @@ class FeedbackTracker:
                 and self._all_feedback_at is not None
                 and now - self._all_feedback_at < self.ALL_FEEDBACK_TTL_SECONDS
             ):
-                return {
-                    k: dict(v) for k, v in self._all_feedback_cache.items()
-                }
+                return {k: dict(v) for k, v in self._all_feedback_cache.items()}
         client = self._redis_client()
         if client is not None:
             try:
@@ -575,9 +572,7 @@ class FeedbackTracker:
                 return shared
         return local
 
-    def _shared_feedback(
-        self, client: Any
-    ) -> Optional[Dict[str, Dict[str, int]]]:
+    def _shared_feedback(self, client: Any) -> Optional[Dict[str, Dict[str, int]]]:
         """
         The verdicts the workers recorded together, in one pass.
 
@@ -607,7 +602,7 @@ class FeedbackTracker:
                 continue
             up = raw.get(b"upvotes") or raw.get("upvotes") or 0
             down = raw.get(b"downvotes") or raw.get("downvotes") or 0
-            name = key[len(prefix):] if key.startswith(prefix) else key
+            name = key[len(prefix) :] if key.startswith(prefix) else key
             out[name] = {"upvotes": int(up), "downvotes": int(down)}
         return out
 

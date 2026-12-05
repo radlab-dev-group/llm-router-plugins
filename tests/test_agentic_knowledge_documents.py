@@ -13,9 +13,9 @@ retention lists is a longer string than the one the plugin built, and anything
 with a ``/`` in it would be cut by that ``basename``.
 """
 
-import sys
-import pathlib
 import datetime
+import pathlib
+import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 

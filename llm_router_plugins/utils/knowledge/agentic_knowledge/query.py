@@ -20,8 +20,8 @@ for — so the documentation request is built from the user's text and the paths
 and never carries the failure signature.
 """
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
@@ -324,7 +324,9 @@ class QueryBuilder:
         """
         if not turn.touched_paths:
             return ""
-        paths = [str(path) for path in turn.touched_paths if path and "/" in str(path)]
+        paths = [
+            str(path) for path in turn.touched_paths if path and "/" in str(path)
+        ]
         if not paths:
             return ""
         return _module_scope(paths) or _common_prefix(paths)
@@ -418,8 +420,7 @@ class QueryBuilder:
 #: them, no document is written from them, and as the head of a dense query
 #: they ask the vector store for the harness instead of for the bug.
 _NOISE_LINE = re.compile(
-    r"""^(?:"""
-    r"""process\s+exited|"""
+    r"""^(?:""" r"""process\s+exited|"""
     # The writer's own digest of which files a trace crossed: a list of paths
     # under a label no document uses, useful to a human reading a log.
     r"""chain\s*:|"""

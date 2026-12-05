@@ -21,18 +21,16 @@ same text twice.
 
 import logging
 import math
-from numbers import Real
-
 from dataclasses import dataclass
+from numbers import Real
 from typing import Any, Dict, Mapping, Optional, Tuple
 
+from llm_router_plugins.utils.routing.agentic_routing.codex.config import CodexMode
 from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
-    CodexRequest,
     REQUEST_CLASS_AUX_TITLE,
     REQUEST_CLASS_COMPACTION,
+    CodexRequest,
 )
-
-from llm_router_plugins.utils.routing.agentic_routing.codex.config import CodexMode
 from llm_router_plugins.utils.routing.agentic_routing.codex.phase import (
     describe_activity,
 )

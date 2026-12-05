@@ -21,7 +21,6 @@ Two properties keep the request path fast and the store honest.
 """
 
 import json
-
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence
 

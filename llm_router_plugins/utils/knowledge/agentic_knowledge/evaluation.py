@@ -23,8 +23,6 @@ import argparse
 import json
 import random
 import sys
-import time
-
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -38,11 +36,18 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (
+    DocContext,
+    DocFile,
+    build_doc_context,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
+    KIND_RECIPE,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.escalation import (
     ACTION_ESCALATE,
     EscalationPolicy,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.miner import EpisodeMiner
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     CandidateFeatures,
     FeedbackSample,
@@ -50,15 +55,8 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     publish_snapshot,
     train_ranker,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.miner import EpisodeMiner
 from llm_router_plugins.utils.knowledge.agentic_knowledge.query import QueryBuilder
-from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
-    KIND_RECIPE,
-)
-from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (
-    DocContext,
-    DocFile,
-    build_doc_context,
-)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
     STATUS_OK,
     SearchRequest,
@@ -266,7 +264,9 @@ class _MemoryRedis:
     def expire(self, key: str, seconds: Any) -> bool:
         return True
 
-    def xadd(self, key: str, fields: Dict[str, Any], maxlen: Any = None, **_: Any) -> str:
+    def xadd(
+        self, key: str, fields: Dict[str, Any], maxlen: Any = None, **_: Any
+    ) -> str:
         stream = self.streams.setdefault(key, [])
         stream.append(dict(fields))
         return str(len(stream))
@@ -649,7 +649,8 @@ class ReplayEngine:
                         "learned": dict(
                             learned_before,
                             scope=scope,
-                            added=learned_after["samples"] - learned_before["samples"],
+                            added=learned_after["samples"]
+                            - learned_before["samples"],
                         ),
                     }
                 )
@@ -742,7 +743,9 @@ class ReplayEngine:
             # sessions, and a turn-level interval would report the size of
             # the sessions rather than the size of the evidence.
             if session_id:
-                session_counts = tally.per_session.setdefault(session_id, _SessionCount())
+                session_counts = tally.per_session.setdefault(
+                    session_id, _SessionCount()
+                )
                 session_counts.turns += 1
                 if applicable:
                     session_counts.applicable += 1
@@ -890,7 +893,9 @@ class _VariantTally:
             # turn and flooded the context is not the winner, and this is the
             # metric that says so.  Reported next to its inverse, which reads
             # more naturally in a report: what one save cost.
-            "char_efficiency": _efficiency(self.turns_saved, self.injected_chars, self.turns),
+            "char_efficiency": _efficiency(
+                self.turns_saved, self.injected_chars, self.turns
+            ),
             "chars_per_turn_saved": _ratio(self.injected_chars, self.turns_saved),
         }
 
@@ -945,18 +950,18 @@ def _report(
     }
     if learned:
         report["learning"] = _learned_report(list(learned.values()))
-        report["variants"][VARIANT_LEARNED][
-            "model_uplift_vs_read"
-        ] = _bootstrap_uplift(
-            variants.get(VARIANT_READ), variants.get(VARIANT_LEARNED)
+        report["variants"][VARIANT_LEARNED]["model_uplift_vs_read"] = (
+            _bootstrap_uplift(
+                variants.get(VARIANT_READ), variants.get(VARIANT_LEARNED)
+            )
         )
         # The reputation loop measured on its own, against the same read:
         # the cheap half of the learned path, and the half that has to work
         # before a fitted model is worth its cost.
-        report["variants"][VARIANT_REPUTATION][
-            "reputation_uplift_vs_read"
-        ] = _bootstrap_uplift(
-            variants.get(VARIANT_READ), variants.get(VARIANT_REPUTATION)
+        report["variants"][VARIANT_REPUTATION]["reputation_uplift_vs_read"] = (
+            _bootstrap_uplift(
+                variants.get(VARIANT_READ), variants.get(VARIANT_REPUTATION)
+            )
         )
     return report
 

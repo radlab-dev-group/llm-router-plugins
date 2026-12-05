@@ -45,22 +45,21 @@ import re
 import stat
 import threading
 import time
-
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     KnowledgeEvent,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (
-    DocContext,
-    DocContextStore,
-    build_doc_context,
-)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     DEFAULT_DOC_EXCLUDED_DIRS,
     DEFAULT_DOC_PATTERNS,
     AgenticKnowledgeConfig,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (
+    DocContext,
+    DocContextStore,
+    build_doc_context,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
     KIND_DOC,
@@ -80,6 +79,8 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     RedisConnectionSettings,
+)
+from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     fingerprint as digest,
 )
 

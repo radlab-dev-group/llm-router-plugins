@@ -15,8 +15,8 @@ out on top.
 """
 
 import datetime
-import sys
 import pathlib
+import sys
 
 import pytest
 

@@ -23,7 +23,6 @@ import logging
 import math
 import threading
 import time
-
 from collections import OrderedDict
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Tuple
@@ -43,9 +42,6 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
     ContextAssembler,
     KnowledgeContext,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.metrics import (
-    KnowledgeMetrics,
-)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
     CachedContext,
     FeedbackTracker,
@@ -53,19 +49,8 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
     InMemoryContextCache,
     LookupLimiter,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.redisclient import (
-    LazyRedisClient,
-    RedisClientHandle,
-)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
-)
-from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
-    KIND_PLAYBOOK,
-    KIND_RECIPE,
-    KIND_TASK_SOLUTION,
-    KIND_TOOL_RECIPE,
-    MINED_KINDS,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.debug_capture import (
     capture_payload as _capture_payload,
@@ -74,31 +59,45 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
     DocsIndexer,
     ScanOutcome,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
+    KIND_PLAYBOOK,
+    KIND_RECIPE,
+    KIND_TASK_SOLUTION,
+    KIND_TOOL_RECIPE,
+    MINED_KINDS,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.escalation import (
     ACTION_ESCALATE,
+    REASON_LOOP_WITHOUT_RECIPE,
     EscalationDecision,
     EscalationPolicy,
-    REASON_LOOP_WITHOUT_RECIPE,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
+    KnowledgeEventPublisher,
+    PublishStatus,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     CandidateFeatures,
     FeedbackSample,
     LearningPolicy,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
-    KnowledgeEventPublisher,
-    PublishStatus,
+from llm_router_plugins.utils.knowledge.agentic_knowledge.metrics import (
+    KnowledgeMetrics,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.miner import EpisodeMiner
 from llm_router_plugins.utils.knowledge.agentic_knowledge.query import QueryBuilder
+from llm_router_plugins.utils.knowledge.agentic_knowledge.redisclient import (
+    LazyRedisClient,
+    RedisClientHandle,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.scope import ScopeResolver
 from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
     REASON_MEMO,
     REASON_READ_BUDGET,
-    KnowledgeStore,
     STATUS_DISABLED,
     STATUS_OK,
     STATUS_UNAVAILABLE,
+    KnowledgeStore,
 )
 
 #: Kinds of knowledge whose injection is worth scoring: they propose a way
@@ -253,9 +252,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         #: after, so what is kept is a window of requests, not the last one:
         #: each entry is one request's documents with the turn it arrived in,
         #: newest first, capped at :data:`_ATTRIBUTION_HORIZON`.
-        self._pending_injections: "OrderedDict[str, Tuple[Tuple[int, Tuple[_InjectedDoc, ...]], ...]]" = (
-            OrderedDict()
-        )
+        self._pending_injections: (
+            "OrderedDict[str, Tuple[Tuple[int, Tuple[_InjectedDoc, ...]], ...]]"
+        ) = OrderedDict()
         self._metrics: Optional[KnowledgeMetrics] = metrics
         #: Per session, one entry per injected request in the window: the
         #: documents shown and the failure the request was stuck on, newest
@@ -263,9 +262,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         #: entry older than it is dropped on arrival, not kept and discounted
         #: into nothing: a verdict four turns late is about the repository,
         #: and the repository is not this block's to be credited.
-        self._pending_feedback: "OrderedDict[str, Tuple[Tuple[int, Tuple[str, ...], str], ...]]" = (
-            OrderedDict()
-        )
+        self._pending_feedback: (
+            "OrderedDict[str, Tuple[Tuple[int, Tuple[str, ...], str], ...]]"
+        ) = OrderedDict()
         #: When the last push actually reached the engine; ``None`` is "never".
         #: It cannot be ``0.0``: the origin of ``time.monotonic`` is
         #: unspecified, and on a freshly booted runner the clock reads less
@@ -1075,7 +1074,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         resolved = any(
             event.kind in (KIND_RECIPE, KIND_PLAYBOOK) for event in mining.events
         )
-        reverted = tuple(str(path) for path in (getattr(mining, "reverted_paths", ()) or ()))
+        reverted = tuple(
+            str(path) for path in (getattr(mining, "reverted_paths", ()) or ())
+        )
         signature = str(getattr(mining, "signature_hash", "") or "")
         changed = _turn_patch_lines(turn)
         credited: set = set()
@@ -1096,7 +1097,7 @@ class AgenticKnowledgePlugin(PluginInterface):
                 # that edited without proving anything has not judged what it
                 # was shown, and the layer does not get to say otherwise.
                 continue
-            discount = _ATTRIBUTION_DISCOUNT ** delay
+            discount = _ATTRIBUTION_DISCOUNT**delay
             fresh = [name for name in doc_names if name not in credited]
             if not fresh:
                 # Every document of this injection was already credited at a
@@ -1141,9 +1142,7 @@ class AgenticKnowledgePlugin(PluginInterface):
         # them.  The window is a queue of evidence, not a mailbox the verdict
         # empties.
         settled = set(consumed)
-        remaining = tuple(
-            entry for entry in entries if int(entry[0]) not in settled
-        )
+        remaining = tuple(entry for entry in entries if int(entry[0]) not in settled)
         if remaining:
             self._pending_feedback[turn.session_id] = remaining
             self._pending_injections[turn.session_id] = tuple(
@@ -1360,7 +1359,10 @@ class AgenticKnowledgePlugin(PluginInterface):
             (
                 hit.document_name,
                 features[hit.document_name],
-                bool(getattr(hit, "learning", {}) and (hit.learning or {}).get("explore")),
+                bool(
+                    getattr(hit, "learning", {})
+                    and (hit.learning or {}).get("explore")
+                ),
             )
             for hit in context.hits
             if hit.document_name and hit.document_name in features
@@ -1432,11 +1434,10 @@ class AgenticKnowledgePlugin(PluginInterface):
                     self._config.collection(turn.scope, hit.category),
                 )
         self._pending_feedback[turn.session_id] = (
-            ((turn_number, doc_names, mining.signature_hash),)
-            + tuple(self._pending_feedback.get(turn.session_id, ()))[
-                : _ATTRIBUTION_HORIZON - 1
-            ]
-        )
+            (turn_number, doc_names, mining.signature_hash),
+        ) + tuple(self._pending_feedback.get(turn.session_id, ()))[
+            : _ATTRIBUTION_HORIZON - 1
+        ]
         while len(self._pending_feedback) > _FEEDBACK_PENDING_LIMIT:
             self._pending_feedback.popitem(last=False)
 
@@ -1653,9 +1654,11 @@ class AgenticKnowledgePlugin(PluginInterface):
                 if per_candidate:
                     learning_view["candidates"] = per_candidate
             knowledge["learning"] = learning_view
-            votes = self._feedback_tracker.all_feedback() if (
-                self._feedback_tracker
-            ) else {}
+            votes = (
+                self._feedback_tracker.all_feedback()
+                if (self._feedback_tracker)
+                else {}
+            )
             knowledge["metrics"]["feedback"] = {
                 "docs": len(votes),
                 "up": sum(int(v.get("upvotes", 0) or 0) for v in votes.values()),

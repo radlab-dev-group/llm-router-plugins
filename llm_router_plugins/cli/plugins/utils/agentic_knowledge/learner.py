@@ -20,26 +20,25 @@ import logging
 import pathlib
 import random
 import sys
-
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
-    acquire_pass_lock,
-    compute_meta_prior,
     FeedbackLog,
     FeedbackSample,
     LabelStore,
     LearningConfig,
-    load_meta_prior,
-    release_pass_lock,
-    save_meta_prior,
     SourceBandit,
+    acquire_pass_lock,
+    compute_meta_prior,
+    load_meta_prior,
     load_snapshot,
     publish_snapshot,
+    release_pass_lock,
     rollback_snapshot,
+    save_meta_prior,
     snapshot_history,
     train_ranker,
 )
@@ -49,9 +48,7 @@ __all__ = ["Learner", "main"]
 
 def _load_config(path: Optional[str], logger: Any) -> AgenticKnowledgeConfig:
     """The policy the deployment ships with; the learning section drives us."""
-    config = AgenticKnowledgeConfig.from_file(
-        pathlib.Path(path) if path else None
-    )
+    config = AgenticKnowledgeConfig.from_file(pathlib.Path(path) if path else None)
     config.override_from_env(logger)
     config.validate()
     return config
@@ -200,9 +197,8 @@ class Learner:
         a prior is a statement about what the repositories have taught, and
         this pass has not taught.
         """
-        if (
-            self._client is None
-            or not bool(getattr(self._learning, "meta_prior_enabled", False))
+        if self._client is None or not bool(
+            getattr(self._learning, "meta_prior_enabled", False)
         ):
             return
         minimum = int(getattr(self._learning, "meta_prior_min_scopes", 3))
@@ -503,9 +499,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _bootstrap_git(
-    config: AgenticKnowledgeConfig, args: Any, logger: Any
-) -> int:
+def _bootstrap_git(config: AgenticKnowledgeConfig, args: Any, logger: Any) -> int:
     """
     Seed a scope from the fix commits its own history already made.
 
@@ -707,9 +701,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         Process exit code: ``0`` when the pass ran, ``1`` when it could not.
     """
     args = build_parser().parse_args(argv)
-    level = getattr(
-        logging, str(args.log_level or "INFO").upper(), logging.INFO
-    )
+    level = getattr(logging, str(args.log_level or "INFO").upper(), logging.INFO)
     logging.basicConfig(
         level=level,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
@@ -791,7 +783,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         for scope, report in (result.get("scopes") or {}).items():
             snapshot = load_snapshot(client, scope, key_prefix=self_prefix)
             if snapshot is not None:
-                print(json.dumps({"scope": scope, "weights": list(snapshot.weights)}))
+                print(
+                    json.dumps({"scope": scope, "weights": list(snapshot.weights)})
+                )
     if args.report:
         print(json.dumps(result, sort_keys=True))
     if args.scope is not None:

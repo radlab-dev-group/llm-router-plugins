@@ -10,8 +10,8 @@ or cannot be reached, costs a metric and never a request.
 
 import datetime
 import json
-import sys
 import pathlib
+import sys
 
 import pytest
 
@@ -361,15 +361,15 @@ def _policy_with_learning(**overrides) -> str:
 
 
 def test_the_learning_view_reports_what_is_serving_and_what_it_rests_on():
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
-        publish_snapshot,
-        train_ranker,
+    from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
+        learning_view,
     )
     from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
         AgenticKnowledgeConfig,
     )
-    from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
-        learning_view,
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
+        publish_snapshot,
+        train_ranker,
     )
 
     store = _LearnedStore()
@@ -380,8 +380,8 @@ def test_the_learning_view_reports_what_is_serving_and_what_it_rests_on():
     # Two fits of the scope, the second replacing the first, and a corpus the
     # next fit would stand on.
     from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
-        FeedbackSample,
         CandidateFeatures,
+        FeedbackSample,
         LabelStore,
     )
 
@@ -406,11 +406,19 @@ def test_the_learning_view_reports_what_is_serving_and_what_it_rests_on():
             )
         )
     first, _ = train_ranker(
-        samples, "webapp", config=learning, rng=__import__("random").Random(1), now=100.0
+        samples,
+        "webapp",
+        config=learning,
+        rng=__import__("random").Random(1),
+        now=100.0,
     )
     publish_snapshot(store, first, key_prefix="agentic-kb")
     second, _ = train_ranker(
-        samples, "webapp", config=learning, rng=__import__("random").Random(2), now=200.0
+        samples,
+        "webapp",
+        config=learning,
+        rng=__import__("random").Random(2),
+        now=200.0,
     )
     publish_snapshot(store, second, key_prefix="agentic-kb")
     store_labels = LabelStore(client=store, key_prefix="agentic-kb")
@@ -431,16 +439,14 @@ def test_the_learning_view_reports_what_is_serving_and_what_it_rests_on():
 
 
 def test_the_learning_view_reads_without_a_redis_as_saying_so():
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-        AgenticKnowledgeConfig,
-    )
     from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
         learning_view,
     )
-
-    config = AgenticKnowledgeConfig.from_file(
-        pathlib.Path(_policy_with_learning())
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+        AgenticKnowledgeConfig,
     )
+
+    config = AgenticKnowledgeConfig.from_file(pathlib.Path(_policy_with_learning()))
     config.validate()
     view = learning_view("webapp", config, None)
     assert view["enabled"] is True
@@ -449,11 +455,11 @@ def test_the_learning_view_reads_without_a_redis_as_saying_so():
 
 
 def test_the_learning_monitors_read_the_shape_of_the_log():
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-        AgenticKnowledgeConfig,
-    )
     from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
         learning_view,
+    )
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+        AgenticKnowledgeConfig,
     )
 
     rows = []
@@ -517,9 +523,7 @@ def test_the_learning_monitors_read_the_shape_of_the_log():
         )
     )
     store = _LearnedStore(stream_rows=rows)
-    config = AgenticKnowledgeConfig.from_file(
-        pathlib.Path(_policy_with_learning())
-    )
+    config = AgenticKnowledgeConfig.from_file(pathlib.Path(_policy_with_learning()))
     config.validate()
     view = learning_view("webapp", config, store)
     monitors = view["monitors"]
@@ -542,11 +546,11 @@ def test_the_log_reports_the_share_of_it_the_layer_spent_exploring():
     says 0.0 has an exploration term that never fires, and only the log says
     so.
     """
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-        AgenticKnowledgeConfig,
-    )
     from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
         learning_view,
+    )
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+        AgenticKnowledgeConfig,
     )
 
     def row(entry_id, explored):
@@ -570,9 +574,7 @@ def test_the_log_reports_the_share_of_it_the_layer_spent_exploring():
 
     rows = [row(index, index % 4 == 0) for index in range(20)]
     store = _LearnedStore(stream_rows=rows)
-    config = AgenticKnowledgeConfig.from_file(
-        pathlib.Path(_policy_with_learning())
-    )
+    config = AgenticKnowledgeConfig.from_file(pathlib.Path(_policy_with_learning()))
     config.validate()
     monitors = learning_view("webapp", config, store)["monitors"]
     # Five of the twenty drew the spread.
@@ -590,11 +592,11 @@ def test_an_old_record_counts_as_greedy_rather_than_as_unknown():
     divide by a window it had just silently shrunk.  The default is the
     behaviour those records were written under.
     """
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-        AgenticKnowledgeConfig,
-    )
     from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
         learning_view,
+    )
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+        AgenticKnowledgeConfig,
     )
 
     rows = [
@@ -617,9 +619,7 @@ def test_an_old_record_counts_as_greedy_rather_than_as_unknown():
         for index in range(5)
     ]
     store = _LearnedStore(stream_rows=rows)
-    config = AgenticKnowledgeConfig.from_file(
-        pathlib.Path(_policy_with_learning())
-    )
+    config = AgenticKnowledgeConfig.from_file(pathlib.Path(_policy_with_learning()))
     config.validate()
     monitors = learning_view("webapp", config, store)["monitors"]
     assert monitors["window"] == 5
@@ -637,23 +637,21 @@ def test_the_learning_view_keeps_the_shape_of_the_label_corpus():
     carries a non-zero spread, and one they never vary, whose spread is
     exactly zero — the number that tells an operator the fit will prune it.
     """
+    from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
+        learning_view,
+    )
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+        AgenticKnowledgeConfig,
+    )
     from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
         FEATURE_NAMES,
         CandidateFeatures,
         FeedbackSample,
         LabelStore,
     )
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-        AgenticKnowledgeConfig,
-    )
-    from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
-        learning_view,
-    )
 
     store = _LearnedStore()
-    config = AgenticKnowledgeConfig.from_file(
-        pathlib.Path(_policy_with_learning())
-    )
+    config = AgenticKnowledgeConfig.from_file(pathlib.Path(_policy_with_learning()))
     config.validate()
 
     samples = []
@@ -704,22 +702,20 @@ def test_a_corpus_with_nothing_labelled_reports_no_distribution():
     corpus a fit reads — so the view leaves the field empty rather than
     printing the shape of the wrong thing.
     """
+    from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
+        learning_view,
+    )
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+        AgenticKnowledgeConfig,
+    )
     from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
         CandidateFeatures,
         FeedbackSample,
         LabelStore,
     )
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-        AgenticKnowledgeConfig,
-    )
-    from llm_router_plugins.cli.plugins.utils.agentic_knowledge.stats import (
-        learning_view,
-    )
 
     store = _LearnedStore()
-    config = AgenticKnowledgeConfig.from_file(
-        pathlib.Path(_policy_with_learning())
-    )
+    config = AgenticKnowledgeConfig.from_file(pathlib.Path(_policy_with_learning()))
     config.validate()
     LabelStore(client=store, key_prefix="agentic-kb").merge(
         [

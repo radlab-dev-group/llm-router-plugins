@@ -15,8 +15,8 @@ the operator named for the mode, and only when the operator switched the whole
 mechanism on.  It is a deliberate, fully annotated change, never a silent one.
 """
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Optional
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (

@@ -19,10 +19,9 @@ document of another even if a metadata filter is forgotten.
 import hashlib
 import logging
 import os
-import re
 import posixpath
+import re
 import unicodedata
-
 from dataclasses import dataclass, field
 from typing import Any, Iterator, Mapping, Optional, Tuple
 

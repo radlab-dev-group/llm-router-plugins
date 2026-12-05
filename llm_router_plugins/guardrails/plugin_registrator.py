@@ -11,8 +11,8 @@ import logging
 from typing import Optional
 
 from llm_router_plugins.guardrails.registry import (
-    MAIN_GUARDRAILS_REGISTRY,
     GUARDRAILS_REGISTRY_SESSION,
+    MAIN_GUARDRAILS_REGISTRY,
 )
 
 

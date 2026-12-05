@@ -12,6 +12,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import pytest
 
+from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
+    CodexRoutingConfig,
+)
 from llm_router_plugins.utils.routing.agentic_routing.codex.evaluation import (
     DETERMINISTIC_VARIANT,
     STATEFUL_VARIANT,
@@ -21,9 +24,6 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.evaluation import (
     load_cases,
     main,
     summarize,
-)
-from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
-    CodexRoutingConfig,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
     CodexPayloadParser,

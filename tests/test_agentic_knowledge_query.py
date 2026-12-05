@@ -6,15 +6,15 @@ the builder also does the bookkeeping the engine cannot: the archive lives in
 its own collection and is restricted to the current thread.
 """
 
-import sys
 import pathlib
+import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from agentic_knowledge_support import (
+    codex_payload,
     knowledge_config,
     loop_items,
-    codex_payload,
 )
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.codex import (
@@ -400,14 +400,15 @@ def test_the_documentation_query_carries_no_failure_signature():
 
 def test_the_documentation_query_names_the_files_and_their_stems():
     """`docs/export.md` documents `src/export.py`; the stem is the bridge."""
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.codex import (  # noqa: E501
-        CodexAgentAdapter,
-    )
     from agentic_knowledge_support import (
         _heredoc_patch,
         _user,
         base_items,
         codex_payload,
+    )
+
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.codex import (  # noqa: E501
+        CodexAgentAdapter,
     )
 
     items = base_items(cwd="/repo/webapp") + [
@@ -620,6 +621,7 @@ def test_the_strictest_source_in_a_bucket_wins():
 def test_an_acknowledgement_that_names_nothing_is_not_asked():
     """A short turn with no file, no failure, no command pays no search."""
     from agentic_knowledge_support import _assistant, _user, codex_payload
+
     from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
         SourcePolicy,
     )
@@ -643,6 +645,7 @@ def test_a_short_sentence_that_names_a_file_is_still_asked():
         base_items,
         codex_payload,
     )
+
     from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
         SourcePolicy,
     )

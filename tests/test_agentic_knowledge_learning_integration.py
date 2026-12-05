@@ -11,25 +11,25 @@ import json
 import random
 
 import pytest
-
 from agentic_knowledge_support import knowledge_config
-from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-    AgenticKnowledgeConfig,
-)
+
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.learner import (
     Learner,
     _scope_view,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+    AgenticKnowledgeConfig,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
-    LabelStore,
     CandidateFeatures,
     FeedbackSample,
-    LearningConfig as LearningConfig,
-    LearningPolicy,
+    LabelStore,
     publish_snapshot,
-    rollback_snapshot,
     snapshot_history,
     train_ranker,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
+    LearningConfig as LearningConfig,
 )
 
 
@@ -136,9 +136,7 @@ def test_the_learning_section_is_read_from_the_policy():
                 "modes": {
                     "*": {
                         "max_chars": 3000,
-                        "sources": [
-                            {"category": "recipe", "weight": 0.9}
-                        ],
+                        "sources": [{"category": "recipe", "weight": 0.9}],
                     }
                 },
                 "learning": {
@@ -214,8 +212,6 @@ def test_the_env_switch_off_overrides_the_section():
             os.environ[prefix + "LEARNING_ENABLED"] = old
 
 
-
-
 class LabelFakeRedis:
     """Minimal Redis API for tests without a server."""
 
@@ -248,8 +244,13 @@ class TestLabelStoreDedup:
         store = LabelStore(client=LabelFakeRedis())
         feat = CandidateFeatures(score=0.9)
         s1 = FeedbackSample(
-            scope="repo", session_id="s1", generation="g1",
-            document_name="doc1", features=feat, label=1.0, at=1.0,
+            scope="repo",
+            session_id="s1",
+            generation="g1",
+            document_name="doc1",
+            features=feat,
+            label=1.0,
+            at=1.0,
         )
         store.merge([s1])
         # The very same record again changes nothing.
@@ -257,8 +258,13 @@ class TestLabelStoreDedup:
         # A re-settled verdict on the same key replaces it; it is not a
         # second training example for the same event.
         s2 = FeedbackSample(
-            scope="repo", session_id="s1", generation="g1",
-            document_name="doc1", features=feat, label=-1.0, at=2.0,
+            scope="repo",
+            session_id="s1",
+            generation="g1",
+            document_name="doc1",
+            features=feat,
+            label=-1.0,
+            at=2.0,
         )
         assert store.merge([s2]) == 1
         loaded = store.load("repo")
@@ -270,12 +276,22 @@ class TestLabelStoreDedup:
         store = LabelStore(client=LabelFakeRedis())
         feat = CandidateFeatures(score=0.9)
         exposure = FeedbackSample(
-            scope="repo", session_id="s1", generation="g1",
-            document_name="doc1", features=feat, label=0.0, at=1.0,
+            scope="repo",
+            session_id="s1",
+            generation="g1",
+            document_name="doc1",
+            features=feat,
+            label=0.0,
+            at=1.0,
         )
         verdict = FeedbackSample(
-            scope="repo", session_id="s1", generation="g1",
-            document_name="doc1", features=feat, label=1.0, at=2.0,
+            scope="repo",
+            session_id="s1",
+            generation="g1",
+            document_name="doc1",
+            features=feat,
+            label=1.0,
+            at=2.0,
         )
         store.merge([exposure])
         assert len(store.load("repo")) == 0  # unlabelled is never stored
@@ -289,12 +305,22 @@ class TestLabelStoreDedup:
         store = LabelStore(client=LabelFakeRedis())
         feat = CandidateFeatures(score=0.9)
         s1 = FeedbackSample(
-            scope="repo", session_id="s1", generation="g1",
-            document_name="doc1", features=feat, label=1.0, at=1.0,
+            scope="repo",
+            session_id="s1",
+            generation="g1",
+            document_name="doc1",
+            features=feat,
+            label=1.0,
+            at=1.0,
         )
         s2 = FeedbackSample(
-            scope="repo", session_id="s1", generation="g2",
-            document_name="doc1", features=feat, label=0.0, at=2.0,
+            scope="repo",
+            session_id="s1",
+            generation="g2",
+            document_name="doc1",
+            features=feat,
+            label=0.0,
+            at=2.0,
         )
         store.merge([s1])
         store.merge([s2])
@@ -304,12 +330,22 @@ class TestLabelStoreDedup:
         store = LabelStore(client=LabelFakeRedis())
         feat = CandidateFeatures(score=0.9)
         s1 = FeedbackSample(
-            scope="repo1", session_id="s1", generation="g1",
-            document_name="doc1", features=feat, label=1.0, at=1.0,
+            scope="repo1",
+            session_id="s1",
+            generation="g1",
+            document_name="doc1",
+            features=feat,
+            label=1.0,
+            at=1.0,
         )
         s2 = FeedbackSample(
-            scope="repo2", session_id="s1", generation="g1",
-            document_name="doc1", features=feat, label=0.0, at=2.0,
+            scope="repo2",
+            session_id="s1",
+            generation="g1",
+            document_name="doc1",
+            features=feat,
+            label=0.0,
+            at=2.0,
         )
         store.merge([s1, s2])
         assert len(store.load("repo1")) == 1
@@ -348,9 +384,12 @@ class TestLearnerCursor:
                 label=label,
                 at=float(i),
             )
-            store.hset("agentic-kb:labels:repo", {
-                f"s{i}|g1|doc{i}": json.dumps(sample.to_json(), sort_keys=True),
-            })
+            store.hset(
+                "agentic-kb:labels:repo",
+                {
+                    f"s{i}|g1|doc{i}": json.dumps(sample.to_json(), sort_keys=True),
+                },
+            )
         # Empty stream: the pass drains nothing but should fit from the corpus
         # if told to.  With no new records the pass is a no-op; that is the
         # design: a scope is only refit when its corpus has grown.
@@ -367,9 +406,12 @@ class TestLearnerCursor:
             label=1.0,
             at=999.0,
         )
-        store.hset("agentic-kb:labels:repo", {
-            "s_new|g1|doc_new": json.dumps(new_sample.to_json(), sort_keys=True),
-        })
+        store.hset(
+            "agentic-kb:labels:repo",
+            {
+                "s_new|g1|doc_new": json.dumps(new_sample.to_json(), sort_keys=True),
+            },
+        )
         # The pass still reads the stream, not the corpus; the stream is empty.
         # So drain_and_fit will not refit.  To force a fit we call fit_scope.
         corpus = learner._labels.load("repo")
@@ -515,8 +557,8 @@ def test_rollback_without_a_scope_on_one_scope_is_the_only_scope():
     # The history view needs a scan; the fake has no SCAN, which is the
     # "no scopes known" case and sends the operator to pass --scope.
     import argparse
-    import logging
     import io as _io
+    import logging
     from contextlib import redirect_stdout
 
     args = argparse.Namespace(
@@ -524,7 +566,9 @@ def test_rollback_without_a_scope_on_one_scope_is_the_only_scope():
     )
     learner = Learner(config=namespace, client=client)
     with redirect_stdout(_io.StringIO()):
-        assert _scope_view(namespace, client, learner, args, logging.getLogger()) == 1
+        assert (
+            _scope_view(namespace, client, learner, args, logging.getLogger()) == 1
+        )
 
 
 # ------------------------------------------------------ the meta prior ------
@@ -540,7 +584,6 @@ def test_a_pass_with_three_accepted_scopes_writes_the_meta_prior():
     """
     from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
         meta_prior_key,
-        save_meta_prior,
     )
 
     store = FakeRedis()
@@ -573,7 +616,10 @@ def test_a_pass_with_three_accepted_scopes_writes_the_meta_prior():
                 label=label,
                 at=float(i),
             )
-            store.xadd("agentic_kb:training", {"d": json.dumps(sample.to_json(), sort_keys=True)})
+            store.xadd(
+                "agentic_kb:training",
+                {"d": json.dumps(sample.to_json(), sort_keys=True)},
+            )
 
     seed_scope("alpha", 1)
     seed_scope("beta", 1)
@@ -638,7 +684,10 @@ def test_a_pass_that_accepted_fewer_than_the_minimum_leaves_the_prior_alone():
                 label=1.0 if (i % 2 == 0) else -1.0,
                 at=float(i),
             )
-            store.xadd("agentic_kb:training", {"d": json.dumps(sample.to_json(), sort_keys=True)})
+            store.xadd(
+                "agentic_kb:training",
+                {"d": json.dumps(sample.to_json(), sort_keys=True)},
+            )
     learner.drain_and_fit(count=500, max_records=2000)
     written = json.loads(store.values[meta_prior_key("agentic-kb")])
     # The prior is the one the earlier pass wrote, not a mean of two.
@@ -676,7 +725,10 @@ def test_the_meta_prior_is_off_by_default_and_the_pass_says_so():
             label=1.0 if (i % 2 == 0) else -1.0,
             at=float(i),
         )
-        store.xadd("agentic_kb:training", {"d": json.dumps(sample.to_json(), sort_keys=True)})
+        store.xadd(
+            "agentic_kb:training",
+            {"d": json.dumps(sample.to_json(), sort_keys=True)},
+        )
     learner.drain_and_fit(count=500, max_records=2000)
     assert meta_prior_key("agentic-kb") not in store.values
 
@@ -693,10 +745,10 @@ def test_the_bootstrap_git_flag_mines_fix_commits_and_publishes(tmp_path):
     repository it already seeded is a no-op, not a doubling of the corpus.
     """
     import argparse
+    import io as _io
     import logging
     import shlex
     import subprocess
-    import io as _io
     from contextlib import redirect_stdout
 
     from llm_router_plugins.cli.plugins.utils.agentic_knowledge.learner import (
@@ -745,8 +797,8 @@ def test_the_bootstrap_git_flag_mines_fix_commits_and_publishes(tmp_path):
 def test_the_bootstrap_git_flag_needs_a_scope(tmp_path):
     """A bootstrap writes documents, and a document without a repository is a recipe about nowhere."""
     import argparse
-    import logging
     import io as _io
+    import logging
     from contextlib import redirect_stdout
 
     from llm_router_plugins.cli.plugins.utils.agentic_knowledge.learner import (
@@ -758,7 +810,10 @@ def test_the_bootstrap_git_flag_needs_a_scope(tmp_path):
 
     config = AgenticKnowledgeConfig(key_prefix="agentic-kb")
     args = argparse.Namespace(
-        bootstrap_git=str(tmp_path), bootstrap_limit=50, bootstrap_since=None, scope=""
+        bootstrap_git=str(tmp_path),
+        bootstrap_limit=50,
+        bootstrap_since=None,
+        scope="",
     )
     with redirect_stdout(_io.StringIO()):
         code = _bootstrap_git(config, args, logging.getLogger())

@@ -29,7 +29,6 @@ Example
 
 import hashlib
 import re
-
 from dataclasses import dataclass
 from typing import Optional, Tuple
 

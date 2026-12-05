@@ -7,12 +7,17 @@ knowledge into ``system``.  It does not mine episodes or escalate, and a
 request it cannot serve comes back unchanged.
 """
 
-import sys
 import pathlib
+import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from agentic_knowledge_support import knowledge_config
+from agentic_knowledge_support import (
+    FakePublisher,
+    FakeStore,
+    knowledge_config,
+    store_hit,
+)
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge import (
     AgenticKnowledgePlugin,
@@ -24,7 +29,6 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.claude_code i
 from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
     InMemoryContextCache,
 )
-from agentic_knowledge_support import FakePublisher, FakeStore, store_hit
 
 MARKER = "<agentic_knowledge>"
 

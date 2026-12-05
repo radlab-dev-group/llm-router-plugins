@@ -22,7 +22,6 @@ future one share a knowledge base.
 """
 
 import abc
-
 from dataclasses import dataclass
 from typing import Any, ClassVar, Dict, Optional, Tuple
 

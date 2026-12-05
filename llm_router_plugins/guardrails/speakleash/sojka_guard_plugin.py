@@ -27,8 +27,8 @@ extracted fields.  If any error occurs (network error, unexpected payload,
 missing keys, etc.) the method returns ``{'success': False}``.
 """
 
-import os
 import logging
+import os
 from typing import Optional
 
 from llm_router_plugins.constants import _DontChangeMe

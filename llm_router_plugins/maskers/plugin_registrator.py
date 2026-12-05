@@ -1,7 +1,6 @@
 import logging
 from typing import Optional
 
-
 from llm_router_plugins.maskers.registry import (
     MAIN_MASKERS_REGISTRY,
     MASKERS_REGISTRY_SESSION,

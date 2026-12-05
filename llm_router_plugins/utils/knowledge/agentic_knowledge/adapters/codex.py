@@ -26,7 +26,6 @@ import hashlib
 import json
 import os
 import re
-
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -39,10 +38,10 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.scope import (
     ScopeResolver,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
+    REQUEST_CLASS_MAIN,
     CodexActivity,
     CodexPayloadParser,
     CodexRequest,
-    REQUEST_CLASS_MAIN,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.phase import (
     CodexPhaseConfig,

@@ -9,10 +9,10 @@ logger (optional) and how they process incoming payloads via the
 
 import abc
 import logging
-import requests
-
-from requests.exceptions import RequestException
 from typing import Any, ClassVar, Dict, Optional, Tuple, cast
+
+import requests
+from requests.exceptions import RequestException
 
 
 class PluginInterface(abc.ABC):

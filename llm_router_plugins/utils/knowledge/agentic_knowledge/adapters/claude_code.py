@@ -12,7 +12,6 @@ reads is the same one Codex writes, which is the point of a shared layer.
 """
 
 import hashlib
-
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 

@@ -7,8 +7,8 @@ signal and the mode policy.  It must be deterministic and safe to apply: an
 action other than escalate leaves the model alone.
 """
 
-import sys
 import pathlib
+import sys
 from dataclasses import replace
 
 import pytest

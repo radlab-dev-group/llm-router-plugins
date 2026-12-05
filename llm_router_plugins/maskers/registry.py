@@ -21,8 +21,8 @@ from llm_router_plugins.maskers.fast_masker.fast_masker_plugin import (
     FastMaskerPlugin,
 )
 from llm_router_plugins.maskers.pii.pii_masker_plugin import (
-    PiiMaskerPlugin,
     PII_MASKER_HOST,
+    PiiMaskerPlugin,
 )
 
 MAIN_MASKERS_REGISTRY = {

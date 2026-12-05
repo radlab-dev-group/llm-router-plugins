@@ -18,14 +18,10 @@ import logging
 import math
 import pathlib
 import sys
-
 from typing import Any, Dict, List, Optional, Sequence
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
-)
-from llm_router_plugins.utils.knowledge.agentic_knowledge.metrics import (
-    KnowledgeMetrics,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     FEATURE_NAMES,
@@ -34,6 +30,9 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     SourceBandit,
     load_snapshot,
     snapshot_history,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.metrics import (
+    KnowledgeMetrics,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.scope import (
     normalize_scope,
@@ -282,9 +281,7 @@ def learning_view(
         return view
 
     # The model in force, and what it rests on.
-    snapshot = load_snapshot(
-        client, scope, key_prefix=prefix, config=learning
-    )
+    snapshot = load_snapshot(client, scope, key_prefix=prefix, config=learning)
     if snapshot is not None:
         view["model"] = {
             "model_id": snapshot.model_id,
@@ -297,9 +294,7 @@ def learning_view(
     view["history"] = {
         "count": len(history),
         "kept": int(learning.snapshot_history_size),
-        "newest": [
-            str(row.get("model_id") or "") for row in history[:3]
-        ],
+        "newest": [str(row.get("model_id") or "") for row in history[:3]],
     }
 
     # The corpus the next fit would stand on, and the shape of the features
@@ -412,9 +407,9 @@ def _monitors(client: Any, learning: Any, scope: str) -> Dict[str, Any]:
         # shown more than fifty times: a self-reinforcing layer shows its
         # tilt here first, because the advice it likes is the advice it keeps
         # injecting, and the injections are what the log counts.
-        "docs_over_50_exposures": round(heavy / len(exposures), 4)
-        if exposures
-        else 0.0,
+        "docs_over_50_exposures": (
+            round(heavy / len(exposures), 4) if exposures else 0.0
+        ),
         "heaviest": max(exposures.values()) if exposures else 0,
         # The share of the rows the log still holds that the model spent
         # exploring: a propensity feature, because a corpus that is all
@@ -450,9 +445,7 @@ def _print_learning(views: List[Dict[str, Any]]) -> None:
         )
         newest = history.get("newest") or []
         if newest:
-            print(
-                f"  {'':<28} rollback: " + ", ".join(newest)
-            )
+            print(f"  {'':<28} rollback: " + ", ".join(newest))
         features = corpus.get("features") or {}
         if features:
             # Only some of the fifteen are fit candidates — the rest are

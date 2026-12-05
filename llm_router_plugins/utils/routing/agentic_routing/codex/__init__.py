@@ -88,8 +88,8 @@ trigger; ``"auto"`` traffic stays with the semantic routing plugins.
 """
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.classifier import (
-    HEURISTIC_MODES,
     CLASS_ROUTED_MODES,
+    HEURISTIC_MODES,
     SOURCE_CLASS,
     SOURCE_COLLABORATION_MODE,
     SOURCE_EXPLICIT,
@@ -97,8 +97,8 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.classifier import (
     SOURCE_HEURISTIC,
     SOURCE_PHASE,
     SOURCE_SEMANTIC,
-    RoutingDecision,
     CodexModeClassifier,
+    RoutingDecision,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
     CodexMode,
@@ -112,8 +112,8 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
     REQUEST_CLASS_COMPACTION,
     REQUEST_CLASS_MAIN,
     CodexActivity,
-    CodexRequest,
     CodexPayloadParser,
+    CodexRequest,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.plugin import (
     CodexRoutingPlugin,

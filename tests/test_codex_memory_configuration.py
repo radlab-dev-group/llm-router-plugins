@@ -9,11 +9,11 @@ from dataclasses import replace
 import pytest
 
 from llm_router_plugins.utils.routing.agentic_routing.codex import plugin as module
-from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
-    CodexRoutingConfig,
-)
 from llm_router_plugins.utils.routing.agentic_routing.codex.classifier import (
     RoutingDecision,
+)
+from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
+    CodexRoutingConfig,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.phase import (
     PhaseEvidence,

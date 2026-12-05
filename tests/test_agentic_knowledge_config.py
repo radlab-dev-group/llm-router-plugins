@@ -7,13 +7,12 @@ engine (read) or the stream (write) is actually configured, and an invalid
 policy raises rather than silently falling back.
 """
 
-import sys
 import pathlib
+import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import pytest
-
 from agentic_knowledge_support import knowledge_config
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (

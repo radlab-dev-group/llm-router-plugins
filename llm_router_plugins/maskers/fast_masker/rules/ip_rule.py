@@ -3,7 +3,7 @@ Rule that mask IPv4 and IPv6 addresses.
 """
 
 import re
-from typing import Optional, Callable, Tuple, List
+from typing import Callable, List, Optional, Tuple
 
 from llm_router_plugins.maskers.fast_masker.rules.base_rule import (
     BaseRule,

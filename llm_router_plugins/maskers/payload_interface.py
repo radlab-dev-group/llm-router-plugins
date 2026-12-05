@@ -35,7 +35,7 @@ the recursive traversal of complex structures.
 """
 
 import abc
-from typing import List, Dict, Any, Tuple
+from typing import Any, Dict, List, Tuple
 
 
 class MaskerPayloadTraveler(abc.ABC):

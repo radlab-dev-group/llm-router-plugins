@@ -24,14 +24,13 @@ is a ready-made dataclass for that contract, and the per-plugin config dataclass
 """
 
 import functools
+import logging
 import os
 import pickle
-import logging
-
-import numpy as np
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+
+import numpy as np
 
 if TYPE_CHECKING:
     from sentence_transformers import SentenceTransformer

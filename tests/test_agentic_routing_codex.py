@@ -47,19 +47,19 @@ from llm_router_plugins.utils.routing.agentic_routing.codex import (
     SOURCE_SEMANTIC,
     CodexMode,
     CodexModeClassifier,
-    CodexRequest,
-    CodexPayloadParser,
-    CodexSemanticLayer,
     CodexModeScorer,
+    CodexPayloadParser,
+    CodexRequest,
     CodexRoutingConfig,
     CodexRoutingPlugin,
+    CodexSemanticLayer,
     RoutingDecision,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex import (
-    plugin as plugin_module,
+    payload as payload_module,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex import (
-    payload as payload_module,
+    plugin as plugin_module,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex import (
     scoring as scoring_module,

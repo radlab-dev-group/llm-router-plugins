@@ -16,9 +16,9 @@ python -m \
 
 import os
 import re
+from typing import List, Tuple
 
 from tqdm import tqdm
-from typing import List, Tuple
 
 from llm_router_plugins.constants import _DontChangeMe
 
@@ -68,16 +68,14 @@ if all(
 
 if USE_LANGCHAIN_RAG:
     import faiss
-    import torch
     import numpy as np
-
-    from transformers import AutoTokenizer, AutoModel
-
-    from langchain_core.documents import Document
+    import torch
     from langchain.embeddings.base import Embeddings
-    from langchain_community.vectorstores import FAISS
     from langchain_community.docstore.in_memory import InMemoryDocstore
+    from langchain_community.vectorstores import FAISS
     from langchain_community.vectorstores.faiss import DistanceStrategy
+    from langchain_core.documents import Document
+    from transformers import AutoModel, AutoTokenizer
 
     try:
         import torchvision

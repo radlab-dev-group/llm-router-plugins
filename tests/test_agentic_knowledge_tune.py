@@ -20,17 +20,15 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-    AgenticKnowledgeConfig,
-    ModePolicy,
-    SourcePolicy,
-)
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.tune import (
     _apply,
     _escalation_precision,
     _markdown,
     build_parser,
     tune,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+    AgenticKnowledgeConfig,
 )
 
 DATASET = (
@@ -67,11 +65,7 @@ def test_a_grid_point_moves_the_four_numbers_and_nothing_else():
         original = config.modes[name]
         assert policy.max_chars == original.max_chars
         for source, before in zip(policy.sources, original.sources):
-            expected = (
-                1.25
-                if source.category == "recipe"
-                else before.weight
-            )
+            expected = 1.25 if source.category == "recipe" else before.weight
             assert source.weight == pytest.approx(expected)
     # And the original is untouched: a grid that writes through to the policy
     # it started from measures a different policy on every point.
@@ -184,7 +178,10 @@ def test_the_precision_floor_is_a_constraint_not_a_tie_breaker():
 
 def test_a_variant_that_escalates_on_nothing_reports_no_precision():
     """A constraint on escalations is a constraint on the ones made."""
-    report = {"variants": {"read_escalate": {"escalations": 0}}, "loop_detection": {}}
+    report = {
+        "variants": {"read_escalate": {"escalations": 0}},
+        "loop_detection": {},
+    }
     assert _escalation_precision(report) == 1.0
     made = {
         "variants": {
@@ -432,18 +429,14 @@ def test_the_recall_floor_refuses_a_point_that_escalates_on_nothing():
     config = base_config()
     sessions = load_sessions(DATASET)
 
-    unguarded = _tiny_tune(
-        config, sessions, loop_threshold=[4], recall_floor=0.0
-    )
+    unguarded = _tiny_tune(config, sessions, loop_threshold=[4], recall_floor=0.0)
     assert unguarded["points"][0]["eligible"] is True
     # Nothing was escalated, so nothing was escalated wrongly: the precision
     # floor has nothing to refuse, and says so.
     assert unguarded["points"][0]["escalation_precision"] == 1.0
     assert unguarded["points"][0]["escalation_recall"] == 0.0
 
-    guarded = _tiny_tune(
-        config, sessions, loop_threshold=[4], recall_floor=0.5
-    )
+    guarded = _tiny_tune(config, sessions, loop_threshold=[4], recall_floor=0.5)
     point = guarded["points"][0]
     assert point["eligible"] is False
     assert "recall" in point["refused_reason"]
@@ -532,9 +525,12 @@ def test_the_parser_defaults_to_no_recall_floor():
     parser = build_parser()
     args = parser.parse_args(["--dataset", "x.json"])
     assert args.recall_floor == 0.0
-    assert parser.parse_args(
-        ["--dataset", "x.json", "--recall-floor", "0.75"]
-    ).recall_floor == 0.75
+    assert (
+        parser.parse_args(
+            ["--dataset", "x.json", "--recall-floor", "0.75"]
+        ).recall_floor
+        == 0.75
+    )
 
 
 # ------------------------------------------------- the Bayesian search ------

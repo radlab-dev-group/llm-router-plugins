@@ -8,9 +8,9 @@ budget, and renders sections in a fixed order.  An empty answer renders to
 nothing, so there is nothing to inject.
 """
 
-import sys
-import pathlib
 import datetime
+import pathlib
+import sys
 
 import pytest
 
@@ -616,6 +616,7 @@ def test_a_pointer_never_pushes_the_block_over_the_budget():
 
 # ------------------------------------------------------- presentation -----
 
+
 def test_a_recipe_diff_is_rendered_as_a_markdown_block():
     """A fix keeps its diff readable: fences, not a flattened 420-char blob."""
     from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
@@ -717,7 +718,7 @@ def test_feedback_downvotes_sink_a_recipe():
 
 
 def test_a_disabled_learner_leaves_the_counters_in_charge():
-    """"Off" is not "1.0": a switched-off learner must not outvote the counters.
+    """ "Off" is not "1.0": a switched-off learner must not outvote the counters.
 
     The vote a learner replaces already carries the static multiplier of the
     feedback counters, so a disabled policy that answered `1.0` would still be
@@ -727,6 +728,7 @@ def test_a_disabled_learner_leaves_the_counters_in_charge():
     recording the features: the exposure log of a disabled deployment is the
     corpus the first model is fitted on.
     """
+
     class DisabledLearner:
         enabled = False
 
@@ -738,6 +740,7 @@ def test_a_disabled_learner_leaves_the_counters_in_charge():
         "recipe:20260101:good": {"upvotes": 3, "downvotes": 0},
     }
     from agentic_knowledge_support import StoreHit
+
     from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
         build_document_text,
     )
@@ -747,7 +750,9 @@ def test_a_disabled_learner_leaves_the_counters_in_charge():
     )
 
     def named(document_name):
-        body = build_document_text("recipe", "a verified fix", date=datetime.date.today())
+        body = build_document_text(
+            "recipe", "a verified fix", date=datetime.date.today()
+        )
         found = StoreHit(
             collection="agentic_kb_webapp",
             document_name=document_name,
@@ -757,8 +762,10 @@ def test_a_disabled_learner_leaves_the_counters_in_charge():
         )
         return SearchResult(STATUS_OK, hits=(found,))
 
-    results = [(named("recipe:20260101:bad"), ("recipe",)),
-               (named("recipe:20260101:good"), ("recipe",))]
+    results = [
+        (named("recipe:20260101:bad"), ("recipe",)),
+        (named("recipe:20260101:good"), ("recipe",)),
+    ]
     policy = knowledge_config().modes["debug"]
 
     silent = ContextAssembler().assemble(results, policy)
@@ -785,6 +792,8 @@ def test_the_reranker_scale_is_trusted_when_normalized():
     """A normalized cross-encoder score is used as is, not sigmoid-squashed."""
     config = knowledge_config()
     policy = config.modes["debug"]
+    from agentic_knowledge_support import StoreHit
+
     from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
         ContextAssembler,
     )
@@ -792,7 +801,6 @@ def test_the_reranker_scale_is_trusted_when_normalized():
         SCALE_RERANKER,
         SearchResult,
     )
-    from agentic_knowledge_support import StoreHit
 
     store = StoreHit(
         collection="agentic_kb_webapp",
@@ -803,9 +811,7 @@ def test_the_reranker_scale_is_trusted_when_normalized():
     )
     results = (
         (
-            SearchResult(
-                STATUS_OK, hits=(store,), score_scale=SCALE_RERANKER
-            ),
+            SearchResult(STATUS_OK, hits=(store,), score_scale=SCALE_RERANKER),
             ("recipe",),
         ),
     )

@@ -62,16 +62,12 @@ import signal
 import sys
 import threading
 import time
-
-from datetime import date, timedelta
 from dataclasses import replace
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     KnowledgeEvent,
-)
-from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
-    CONTROL_DOCS_PRUNE,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
     clear_memory_cache,
@@ -79,6 +75,9 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
     is_collection_of,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
+    CONTROL_DOCS_PRUNE,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
     ENGINE_NAME_SUFFIX,

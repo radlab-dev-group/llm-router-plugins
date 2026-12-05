@@ -25,9 +25,8 @@ controls, never a log line, and they are never emitted by the layer otherwise.
 import json
 import os
 import time
-
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 __all__ = [
     "DUMP_DIR_ENV",

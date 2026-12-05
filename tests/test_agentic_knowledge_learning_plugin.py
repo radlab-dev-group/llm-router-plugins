@@ -222,11 +222,12 @@ def test_the_annotation_names_the_multiplier_of_each_candidate():
     """
     import random
 
+    from test_agentic_knowledge_learning import corpus
+
     from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
         publish_snapshot,
         train_ranker,
     )
-    from test_agentic_knowledge_learning import corpus
 
     client = FakeRedis()
     plugin = make_learning_plugin(
@@ -345,7 +346,7 @@ def test_a_verdict_two_turns_late_is_credited_with_the_square_of_the_discount():
     plugin._store = FakeStore(hits=(store_hit("recipe", score=0.9),))
     plugin.apply(recipe_payload(turn_id="turn-3", root_turn_id="gen-3"))
     labels = _graded_labels(client, doc)
-    assert labels == [(pytest.approx(0.85 ** 2), "coarse")]
+    assert labels == [(pytest.approx(0.85**2), "coarse")]
 
 
 def test_a_verdict_arrives_once_even_when_the_window_holds_two_injections():

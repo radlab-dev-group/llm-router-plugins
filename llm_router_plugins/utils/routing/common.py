@@ -19,7 +19,6 @@ boilerplate today — duplicated across ``semantic_biencoder`` and
 import json
 import os
 import pathlib
-
 from typing import Any, ClassVar, Collection, Dict, Optional, TypeVar
 
 from llm_router_plugins.utils.routing.embedder import (

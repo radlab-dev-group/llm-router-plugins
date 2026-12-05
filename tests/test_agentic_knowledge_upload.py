@@ -16,6 +16,7 @@ from agentic_knowledge_support import (
     knowledge_masking_config,
     stream_message,
 )
+
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.worker import (
     KnowledgeIndexWorker,
 )

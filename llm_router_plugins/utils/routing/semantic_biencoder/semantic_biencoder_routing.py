@@ -44,14 +44,12 @@ Example JSON configuration::
     }
 """
 
-import os
 import logging
-
+import os
 from dataclasses import replace
 from typing import Any, Dict, Optional
 
 from llm_router_plugins.plugin_interface import PluginInterface
-from llm_router_plugins.utils.text_extractor import extract_user_text
 from llm_router_plugins.utils.routing.common import (
     annotate_routing,
     build_embedding_router,
@@ -59,12 +57,13 @@ from llm_router_plugins.utils.routing.common import (
     resolve_persist_dir,
     should_route,
 )
-from llm_router_plugins.utils.routing.semantic_biencoder.config import (
-    SemanticBiEncoderConfig,
-)
 from llm_router_plugins.utils.routing.constants import (
     SEMANTIC_BIENCODER_ROUTING_PREFIX,
 )
+from llm_router_plugins.utils.routing.semantic_biencoder.config import (
+    SemanticBiEncoderConfig,
+)
+from llm_router_plugins.utils.text_extractor import extract_user_text
 
 _MISSING_DEPENDENCIES_MESSAGE = (
     "SemanticBiEncoderRouting: the sentence-transformers / FAISS dependencies "

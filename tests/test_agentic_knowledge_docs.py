@@ -773,8 +773,8 @@ def test_a_document_is_named_by_the_day_its_event_was_created():
     the worker will.
     """
     from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
-        doc_events,
         _file_record,
+        doc_events,
     )
     from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
         KIND_DOC,

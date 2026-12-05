@@ -7,7 +7,7 @@ their ``apply`` methods are called sequentially on the payload.
 """
 
 import logging
-from typing import Tuple, Dict
+from typing import Dict, Tuple
 
 from llm_router_plugins.guardrails.plugin_registrator import GuardrailRegistry
 

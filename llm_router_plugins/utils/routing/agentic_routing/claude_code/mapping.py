@@ -26,7 +26,6 @@ Matching is case-insensitive and never raises: an unmatched name yields
 """
 
 import re
-
 from dataclasses import dataclass, replace
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 

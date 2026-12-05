@@ -43,7 +43,6 @@ has produced no strong signal at all.
 import json
 import re
 import shlex
-
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Dict, List, Optional, Pattern, Tuple
@@ -1092,10 +1091,11 @@ def _envelope_phase(text: str, rules: CodexPhaseConfig) -> Tuple[Optional[str], 
             paths.append(match[2])
         elif line.startswith("*** Move to: ") and operation == "Update":
             paths.append(line[len("*** Move to: ") :])
-        elif operation == "Add" and line.startswith("+"):
-            continue
-        elif operation == "Update" and (
-            line.startswith((" ", "+", "-", "@@")) or line == "*** End of File"
+        elif (
+            operation == "Add"
+            and line.startswith("+")
+            or operation == "Update"
+            and (line.startswith((" ", "+", "-", "@@")) or line == "*** End of File")
         ):
             continue
         else:

@@ -101,13 +101,13 @@ import re
 from typing import Any, Dict, List, Optional
 
 from llm_router_plugins.plugin_interface import PluginInterface
-from llm_router_plugins.utils.text_extractor import extract_user_text
-from llm_router_plugins.utils.routing.simple_semantic.config import (
-    RoutingConfig,
-)
 from llm_router_plugins.utils.routing.constants import (
     SEMANTIC_ROUTING_PREFIX,
 )
+from llm_router_plugins.utils.routing.simple_semantic.config import (
+    RoutingConfig,
+)
+from llm_router_plugins.utils.text_extractor import extract_user_text
 
 
 class SimpleSemanticRoutingPlugin(PluginInterface):

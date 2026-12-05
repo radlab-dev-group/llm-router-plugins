@@ -12,8 +12,8 @@ pays for before the chunks a query happens to find).
 
 import datetime
 import os
-import sys
 import pathlib
+import sys
 
 sys.path.insert(1, str(pathlib.Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -29,8 +29,8 @@ from agentic_knowledge_support import (  # noqa: E402
 )
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (  # noqa: E402,E501
-    ContextAssembler,
     DOC_CONTEXT_TITLE,
+    ContextAssembler,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (  # noqa: E402,E501
     DocContext,
@@ -414,13 +414,14 @@ def test_no_digest_renders_the_block_as_before():
 
 # ------------------------------------------------------------ plugin level --
 def test_the_annotation_reports_the_documentation_context(tmp_path):
+    from agentic_knowledge_support import _user
+
     from llm_router_plugins.utils.knowledge.agentic_knowledge import (
         AgenticKnowledgePlugin,
     )
     from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
         InMemoryContextCache,
     )
-    from agentic_knowledge_support import _user
 
     root = str(tmp_path)
     write(

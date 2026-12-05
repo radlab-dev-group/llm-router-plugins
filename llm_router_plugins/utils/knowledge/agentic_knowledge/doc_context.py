@@ -29,7 +29,6 @@ the router cannot see the repository from.
 
 import json
 import re
-
 from dataclasses import dataclass
 from typing import Any, Iterable, List, Optional, Tuple
 
@@ -38,6 +37,8 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.redisclient import (
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     RedisConnectionSettings,
+)
+from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     fingerprint as digest,
 )
 
@@ -228,7 +229,9 @@ def build_doc_context(
             # them: the map answers "where is it" and the symbols answer
             # "what is in it" — the two questions an agent asks before
             # opening a file.
-            line += f" [declares: {', '.join(entry.symbols[:_MAX_SYMBOLS_PER_FILE])}]"
+            line += (
+                f" [declares: {', '.join(entry.symbols[:_MAX_SYMBOLS_PER_FILE])}]"
+            )
         if used + len(line) + 1 > room and named:
             break
         lines.append(line)

@@ -33,7 +33,6 @@ Example
 """
 
 import logging
-
 from typing import Any, Dict, Optional, Tuple
 
 from llm_router_plugins.plugin_interface import PluginInterface

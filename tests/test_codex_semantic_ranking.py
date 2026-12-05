@@ -556,11 +556,12 @@ def test_semantic_phase_describes_the_action_not_the_file_it_read():
 
 
 def test_semantic_phase_names_recognized_actions_and_their_status(mode_by_name):
+    import json
+    import pathlib as _pathlib
+
     from llm_router_plugins.utils.routing.agentic_routing.codex.phase_config import (
         CodexPhaseConfig,
     )
-    import json
-    import pathlib as _pathlib
 
     raw = json.loads(
         (
@@ -747,7 +748,7 @@ def test_config_accepts_both_strategies_and_margin_endpoints(
 
 def _scores(winner, second, winner_score, second_score, **rest):
     """A complete ranking over every work mode (special modes excluded)."""
-    scores = {name: 0.2 for name in _MODE_NAMES}
+    scores = dict.fromkeys(_MODE_NAMES, 0.2)
     scores.update(rest)
     scores[winner] = winner_score
     scores[second] = second_score

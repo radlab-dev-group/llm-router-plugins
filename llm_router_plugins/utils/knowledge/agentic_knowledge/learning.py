@@ -50,7 +50,6 @@ import random
 import threading
 import time
 import uuid
-
 from dataclasses import dataclass, field, replace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -462,9 +461,7 @@ class CandidateFeatures:
         """The weight vector's input, in :data:`FEATURE_NAMES` order."""
         size_share = 0.0
         if self.budget_chars > 0:
-            size_share = _clamp(
-                self.size_chars / float(self.budget_chars), 0.0, 1.0
-            )
+            size_share = _clamp(self.size_chars / float(self.budget_chars), 0.0, 1.0)
         score = _clamp(self.score, 0.0, 1.0)
         path = 1.0 if self.path_match > 0 else 0.0
         sig = 1.0 if self.signature_match else 0.0
@@ -477,7 +474,7 @@ class CandidateFeatures:
         return [
             1.0,
             score,
-            score ** 2,
+            score**2,
             1.0 if self.score_scale == SCALE_RRF else 0.0,
             1.0 if self.score_scale == SCALE_RERANKER else 0.0,
             signature,
@@ -1015,9 +1012,7 @@ class ContextRanker:
         # How much evidence the fit rests on, weighted by kind.  The trust
         # gate below uses this: a corpus with thousands of labels that are all
         # coarse has less evidence than one with fewer counterfactual ones.
-        evidence = sum(
-            _KIND_CREDIT.get(s.label_kind, 1.0) for s in labelled
-        )
+        evidence = sum(_KIND_CREDIT.get(s.label_kind, 1.0) for s in labelled)
         report["evidence"] = round(evidence, 2)
         varied, collinear = _varied_features(train)
         lam = _ridge(cfg.l2, len(train))
@@ -1137,9 +1132,7 @@ def _as_prior(prior_weights: Optional[Sequence[float]]) -> Optional[Sequence[flo
     if not prior_weights:
         return None
     values = [float(value) for value in prior_weights]
-    if len(values) != _N_FEATURES or not all(
-        math.isfinite(v) for v in values
-    ):
+    if len(values) != _N_FEATURES or not all(math.isfinite(v) for v in values):
         return None
     return values
 
@@ -1256,9 +1249,7 @@ def compute_meta_prior(
     zero prior, because the zero prior is the policy and the policy is what
     the layer was checked against.
     """
-    trained = [
-        snapshot for snapshot in snapshots if snapshot.ranker.trained
-    ]
+    trained = [snapshot for snapshot in snapshots if snapshot.ranker.trained]
     if len(trained) < max(1, int(min_scopes)):
         return None
     total = [0.0] * _N_FEATURES
@@ -1379,9 +1370,8 @@ def publish_snapshot(
             parsed = json.loads(current)
         except (TypeError, ValueError):
             parsed = None
-        if (
-            isinstance(parsed, dict)
-            and str(parsed.get("model_id") or "") != str(snapshot.model_id)
+        if isinstance(parsed, dict) and str(parsed.get("model_id") or "") != str(
+            snapshot.model_id
         ):
             retiring = parsed
     try:
@@ -1516,16 +1506,13 @@ def rollback_snapshot(
             current_row = parsed
     try:
         remaining = [
-            row
-            for row in history
-            if str(row.get("model_id")) != str(model_id)
+            row for row in history if str(row.get("model_id")) != str(model_id)
         ]
         if current_row is not None:
             remaining = [
                 row
                 for row in remaining
-                if str(row.get("model_id"))
-                != str(current_row.get("model_id"))
+                if str(row.get("model_id")) != str(current_row.get("model_id"))
             ]
             remaining.insert(0, current_row)
             del remaining[history_size:]
@@ -1594,7 +1581,8 @@ def load_snapshot(
         features=features or FEATURE_NAMES,
         ranker=ranker,
         arms={
-            str(k): dict(v) for k, v in (data.get("arms") or {}).items()
+            str(k): dict(v)
+            for k, v in (data.get("arms") or {}).items()
             if isinstance(v, dict)
         },
     )
@@ -1821,7 +1809,7 @@ class SourceBandit:
             if not field_name.startswith(prefix):
                 continue
             try:
-                state[field_name[len(prefix):]] = float(value)
+                state[field_name[len(prefix) :]] = float(value)
             except (TypeError, ValueError):
                 continue
         if state:
@@ -1887,9 +1875,7 @@ class FeedbackLog:
         if self._client is None:
             return False
         try:
-            self._client.xadd(
-                self._stream_key, {"d": payload}, maxlen=self._maxlen
-            )
+            self._client.xadd(self._stream_key, {"d": payload}, maxlen=self._maxlen)
             return True
         except Exception as exc:
             if self._logger is not None:
@@ -1934,9 +1920,7 @@ class FeedbackLog:
                     label=0.0,
                     label_kind="injection",
                     model_id=model_id,
-                    exploration=(
-                        draws[index] if index < len(draws) else "greedy"
-                    ),
+                    exploration=(draws[index] if index < len(draws) else "greedy"),
                     at=now,
                 )
             )
@@ -2029,9 +2013,9 @@ class LabelStore:
         for sample in samples:
             if not sample.scope or not sample.document_name or not sample.label:
                 continue
-            by_scope.setdefault(self._key(sample.scope), {})[
-                self._field(sample)
-            ] = json.dumps(sample.to_json(), sort_keys=True)
+            by_scope.setdefault(self._key(sample.scope), {})[self._field(sample)] = (
+                json.dumps(sample.to_json(), sort_keys=True)
+            )
         if not by_scope:
             return 0
 
@@ -2223,13 +2207,9 @@ class LearningPolicy:
             if snapshot is not None
             else 1.0
         )
-        arm = self._bandit.value_per_char(
-            features.mode, features.kind, default=1.0
-        )
+        arm = self._bandit.value_per_char(features.mode, features.kind, default=1.0)
         product = reputation * model * arm
-        clamped = round(
-            _clamp(product, cfg.mult_min, cfg.mult_max), 4
-        )
+        clamped = round(_clamp(product, cfg.mult_min, cfg.mult_max), 4)
         detail = {
             "reason": "learned" if snapshot is not None else "reputation",
             "mult": clamped,
@@ -2384,9 +2364,7 @@ def _split(
     rng.shuffle(sessions)
 
     # Split sessions by count, keeping at least one on each side.
-    n_holdout = min(
-        max(1, int(len(sessions) * fraction)), len(sessions) - 1
-    )
+    n_holdout = min(max(1, int(len(sessions) * fraction)), len(sessions) - 1)
     holdout_sessions = sessions[:n_holdout]
     train_sessions = sessions[n_holdout:]
 
@@ -2560,9 +2538,7 @@ def _objective(
     prior: Optional[Sequence[float]] = None,
 ) -> float:
     """The penalized log-likelihood the Newton step ascends."""
-    total = -0.5 * lam * sum(
-        (weights[i] - _prior_at(prior, i)) ** 2 for i in varied
-    )
+    total = -0.5 * lam * sum((weights[i] - _prior_at(prior, i)) ** 2 for i in varied)
     for sample in samples:
         target, weight = _target(sample.label)
         vector = sample.features.vector()
@@ -2673,7 +2649,9 @@ def _contrast_pairs(
     # Newest request first: with more pairs than the ceiling, what the fit
     # sees is what the deployment did most recently, and the same corpus in
     # the same order always yields the same pairs.
-    for key in sorted(by_request, key=lambda item: -_request_recency(by_request[item])):
+    for key in sorted(
+        by_request, key=lambda item: -_request_recency(by_request[item])
+    ):
         group = by_request[key]
         winners = [sample for sample in group if sample.label > 0]
         losers = [sample for sample in group if sample.label < 0]
@@ -2708,13 +2686,9 @@ def _pairwise_objective(
     prior: Optional[Sequence[float]] = None,
 ) -> float:
     """The penalized pairwise log-likelihood; the Newton step climbs it."""
-    total = -0.5 * lam * sum(
-        (weights[i] - _prior_at(prior, i)) ** 2 for i in varied
-    )
+    total = -0.5 * lam * sum((weights[i] - _prior_at(prior, i)) ** 2 for i in varied)
     for winner, loser, weight in pairs:
-        z = sum(
-            weights[i] * (winner[i] - loser[i]) for i in varied
-        )
+        z = sum(weights[i] * (winner[i] - loser[i]) for i in varied)
         p = _clamp(_sigmoid(z), 1e-9, 1.0 - 1e-9)
         total += weight * math.log(p)
     return total

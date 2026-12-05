@@ -9,12 +9,12 @@ It mirrors the structure used for maskers:
 """
 
 from llm_router_plugins.guardrails.nask.nask_guard_plugin import (
-    NASKGuardPlugin,
     GUARDRAIL_NASK_GUARD_HOST,
+    NASKGuardPlugin,
 )
 from llm_router_plugins.guardrails.speakleash.sojka_guard_plugin import (
-    SojkaGuardPlugin,
     GUARDRAIL_SOJKA_GUARD_HOST,
+    SojkaGuardPlugin,
 )
 
 MAIN_GUARDRAILS_REGISTRY = {

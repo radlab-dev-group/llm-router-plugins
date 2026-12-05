@@ -9,9 +9,8 @@ CLI tools, or test fixtures.
 """
 
 import sys
-
-from typing import List
 from pathlib import Path
+from typing import List
 
 
 def read_files_from_dir(base_path: Path, extensions: List[str]) -> List[str]:

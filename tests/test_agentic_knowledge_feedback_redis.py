@@ -8,8 +8,8 @@ turn sees what the first one judged, and a "restart" — a new plugin over the
 same client — keeps the reputation it counted.
 """
 
-import sys
 import pathlib
+import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 

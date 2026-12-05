@@ -46,7 +46,6 @@ import logging
 import re
 import threading
 import time
-
 from collections import OrderedDict
 from dataclasses import dataclass, replace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
@@ -1128,9 +1127,11 @@ def _contested(hits: Sequence[StoreHit], gap: float) -> bool:
     if gap <= 0.0 or len(hits) < 3:
         return False
     scores = [
-        float(hit.score_normalized)
-        if hit.score_normalized is not None
-        else (float(hit.score) if hit.score is not None else None)
+        (
+            float(hit.score_normalized)
+            if hit.score_normalized is not None
+            else (float(hit.score) if hit.score is not None else None)
+        )
         for hit in hits
     ]
     known = [score for score in scores if score is not None]

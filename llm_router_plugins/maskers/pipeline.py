@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, Tuple, Any
+from typing import Any, Dict, Tuple
 
 from llm_router_plugins.maskers.plugin_registrator import MaskerRegistry
 

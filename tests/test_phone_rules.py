@@ -14,12 +14,11 @@ sys.path.insert(
 
 import pytest  # noqa: F401,E402
 
-
-from llm_router_plugins.maskers.fast_masker.rules.phone_rule import (  # noqa: E402
-    PhoneRule,  # noqa: E402,E501
-)
 from llm_router_plugins.maskers.fast_masker.rules.phone_international_rule import (
     PhoneInternationalRule,
+)
+from llm_router_plugins.maskers.fast_masker.rules.phone_rule import (  # noqa: E402
+    PhoneRule,  # noqa: E402,E501
 )
 
 # ---------------------------------------------------------------------------
