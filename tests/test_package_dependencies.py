@@ -43,7 +43,14 @@ EXTRA_SCOPED = {
 
 
 def _module_level_imports(path):
-    """Yield the top-level module names *path* imports when imported."""
+    """
+    Yield the top-level module names *path* imports when imported.
+
+    A top-level ``if TYPE_CHECKING:`` block is not walked into.  An import
+    under it never executes, so it names a type for a checker and not a
+    dependency for an installer — which is how a module reaches for a type
+    that only the application shipping these plugins defines.
+    """
     tree = ast.parse(path.read_text(), filename=str(path))
     for node in tree.body:
         if isinstance(node, ast.Import):
@@ -103,8 +110,6 @@ def _top_level(name):
 def test_a_module_imports_only_declared_dependencies(module, declared):
     """No module reaches for a package the distribution cannot install."""
     relative = module.relative_to(PACKAGE).as_posix()
-    if relative == "utils/pipeline.py":
-        pytest.skip("imports the internal, non-shipped llm_router_api")
     allowed = set()
     for prefix, provided in EXTRA_SCOPED.items():
         if relative.startswith(prefix + "/") or relative == prefix:

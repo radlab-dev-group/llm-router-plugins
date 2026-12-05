@@ -71,6 +71,23 @@ release tagged as `v<version>`.
   and the suite reads the same before and after: 2520 passed, 10 failed, 20
   skipped, 23 errors, both runs.
 
+### Fixed
+
+- **A fresh install of the plugins no longer needs the application that ships
+  them.** `llm_router_plugins/utils/pipeline.py` imported `ApiModelConfig` from
+  `llm_router_api` at module level, and `llm_router_api` is the host: it is not
+  declared in `setup.py`, not installable from the package, and no utils plugin
+  needs it — the pipeline only forwards the config to each plugin's `apply`. The
+  import moves under `if TYPE_CHECKING:`, which is what it had always been for a
+  type checker, and the `pytest.skip` that excused `utils/pipeline.py` from
+  `test_package_dependencies` goes with it: 140 modules are now checked against
+  the declared dependencies instead of 139. The test's own walk already stopped
+  at a top-level `if`, so a guarded import was never counted; that is now written
+  down where it is relied on. The same docstring is corrected on the way — it
+  promised a `(is_successful, result)` tuple copied from the guardrail pipeline
+  while the method returns the payload the last plugin produced: a utility plugin
+  rewrites a request, none of them approves it.
+
 ## 0.1.9
 
 ### Added
