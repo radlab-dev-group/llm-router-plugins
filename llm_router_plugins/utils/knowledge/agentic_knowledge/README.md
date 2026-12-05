@@ -363,6 +363,23 @@ A request whose repository is unknown publishes nothing: its documents would hav
 in — the reader asks for a scope's collection, never the bare prefix — and every scope-less checkout would archive
 into that one prefix, which is the isolation the scope exists to prevent.
 
+**The quote is capped and honest about the cut.** A diff is quoted into a document under a budget:
+`write.max_patch_chars` (default 4000, `LLM_ROUTER_KNOWLEDGE_AGENTIC_MAX_PATCH_CHARS`) for a recipe or a dead end —
+one failure's fix — and a wider 8000 for a playbook or a task solution, the kinds that carry a whole change rather
+than a single fix (the read path already holds the real ceiling: the assembler quotes 1800–3000 of whatever is
+retrieved, so a more generous write ceiling loses nothing and hides nothing). When the budget runs out it runs out
+on *files*, not on hunks: an envelope is split into its per-file sections, source files are quoted before generated
+bookkeeping (`dist/`, `build/`, lockfiles, snapshots — the list the miner keeps), a section that fits only partly is
+cut in front of the next `*** Update File:` header rather than in the middle of a hunk, and every file the budget
+could not reach is named in a marker — `[... quote ends here; not quoted: dist/bundle.js (+2 more) ...]` for a file
+left out, `[... quote ends here; this file is longer than the quote budget and was cut at a file boundary ...]`
+for a file that was cut. A partial document that says it is partial is the most a truncation can do; a partial
+document that reads as complete sends the next session to apply half of a fix. A ceiling an operator lowered below
+the kind's own wins for every kind — the number is the operator's. The cut is counted: each mining pass reports a
+`truncated` diagnostic (how many published documents carry a marker), and the layer records it per scope as
+`mined_docs` / `mined_truncated`, which `stats` prints as `mined` / `trunc` columns and derives `truncated_share`
+from.
+
 A green command verifies a recipe only when its full test scope can be established as equivalent to the failing
 command. A subset, selection filter, unknown option, or shell composition is conservatively rejected; command
 comparison is not truncated. This may omit valid fixes using unsupported runners/options rather than certify them
@@ -370,7 +387,8 @@ without evidence. Each failed attempt owns its patches and resulting failure: in
 patch 2 → pass`, the dead end contains only patch 1, while the recipe retains the cumulative patch history.
 
 The worker (`llm-router-agentic-kb-worker`) consumes the stream with a consumer group, masks every document with
-`FastMasker` and **discards the mappings** (no re-identification is possible downstream) — the filter keys
+`FastMasker` and **discards the mappings** (no re-identification is possible downstream) — masking is opt-in
+(`…_INDEX_MASKING_ENABLED`, off by default, because on prose the masker is not neutral) — the filter keys
 (`thread_id`, `scope`, `kind`, `mode`, `phase`, …) are written verbatim so a document can be read back — creates the
 collection on first use, then sends mined events through `index_documents` and documentation through `upload_files`,
 preserving `category` and `options` metadata in both paths. Logs never contain document text. Retention
@@ -381,9 +399,10 @@ deactivated, not deleted, so the quality its feedback earned survives the retire
 in Redis under the digest, so a worker that restarts remembers what it retired.
 Events with an unknown version are acknowledged and logged; an indexing error is retried up to a bounded number of
 attempts and then dropped with a log, so one poison event cannot stall the stream.
-Masking is **fail closed for writes**: an exception or an invalid masker result for the body, signature, or masked
-metadata prevents indexing the entire document and follows that same bounded retry path. There is no raw-text
-fallback or new quarantine queue; after the retry limit the event is dropped. The user's request is not blocked.
+Masking is **fail closed for writes**, whenever it runs: an exception or an invalid masker result for the body,
+signature, or masked metadata prevents indexing the entire document and follows that same bounded retry path. There
+is no raw-text fallback or new quarantine queue; after the retry limit the event is dropped. The user's request is
+not blocked. With the switch off there is no masker on the path, so none of those failures can occur.
 
 ### Compaction archive
 
@@ -409,7 +428,7 @@ llm-router-agentic-kb-docs --path /repo/webapp              # publish it to the 
 |-------------|--------------------------------------------------------------------------------------------------------|
 | Scan        | `docs.patterns` below `repo_root`, skipping `docs.excluded_dirs` and never `.git`, symlinks or deep trees |
 | Publish     | one `doc` event per whole file, without local splitting, to the same stream the miner uses |
-| Upload      | the worker masks the snapshot and sends it as a UTF-8 `.txt` attachment through `sse_lib.SSEClient.upload_files`; files for one collection share a request, including on retry |
+| Upload      | the worker sends the snapshot as a UTF-8 `.txt` attachment through `sse_lib.SSEClient.upload_files`, masked when `…_INDEX_MASKING_ENABLED` is on; files for one collection share a request, including on retry |
 | Index       | SSE splits each uploaded document using `indexing_options` identical to collection `chunking`; `file_metadata` carries `category=doc` and `options`, including `source_file`, `doc_type` and `heading` |
 
 A file is republished when its **content** changes, not when it is looked at: the digest of the whole file feeds its
@@ -599,6 +618,8 @@ fire-and-forget: a Redis that cannot be written costs a metric and never a reque
 | `feedback_up` / `feedback_down` | the same verdict, per settled injection |
 | `read_failures` | a search came back unreachable |
 | `memo_hits` | a search was answered from this process's memo of an identical question instead of from the engine — the saving, counted against the `searches_per_request` that asks whether the engine was |
+| `mined_docs` | a document published by the miner in the turn — the denominator of the truncation rate |
+| `mined_truncated` | of the published documents, the ones whose quote carries a `[... quote ends here; ...]` marker — the diff did not fit the budget and says so |
 
 `derived()` turns those into the rates the layer is read by. Each is `null` when its denominator is zero — a day
 that injected nothing measured nothing, and printing `0.0` would let a quiet day read as a bad one.
@@ -610,6 +631,9 @@ that injected nothing measured nothing, and printing `0.0` would let a quiet day
 - **`failure_turn_share`**, **`loop_turn_share`** — how often a turn met a failure, and how often it met one enough
   times to be stuck. The layer's own target is the second; the first is the weather.
 - **`escalation_rate`** = `escalations / turns` — how far the escalation policy actually reaches.
+- **`truncated_share`** = `mined_truncated / mined_docs` — of the documents the miner published, how many
+  could not hold their whole diff. A share that climbs with the repository's change size says the budget is
+  the ceiling, not the quote's; a share that stays at zero says nothing was ever cut.
 
 A deployment without Redis still counts, in process only: the numbers describe a run, not a history.
 
@@ -855,8 +879,8 @@ llm-router-agentic-kb-docs --path /repo/webapp --no-prune  # publish, keep super
 llm-router-agentic-kb-docs --path /repo/webapp --force    # replace queued docs and republish all files
 ```
 
-Same policy, same scan, same stream: the command reads files and publishes events, so the worker masks and indexes
-what it indexes for a mined episode and there is no second write path. It therefore needs the stream
+Same policy, same scan, same stream: the command reads files and publishes events, so the worker indexes what it
+indexes for a mined episode and there is no second write path. It therefore needs the stream
 (`…_REDIS_HOST`) and never the engine. `--scope` overrides the scope key the proxy would derive from the directory, so
 a repository indexed by hand lands in the collection its agents read from.
 
@@ -1068,6 +1092,11 @@ cannot be seen. Claude Code requests read the shared knowledge base; they do not
 ## Privacy, masking, retention
 
 - The worker masks every document with `FastMasker` and drops the mappings, so an indexed document cannot be reversed.
+  Masking is **off by default** and turned on with `LLM_ROUTER_KNOWLEDGE_AGENTIC_INDEX_MASKING_ENABLED`: the masker
+  is a PII scrubber rather than a text normaliser, and on prose it eats sentences — an IBAN anchor reads a two-letter
+  word as a country code and consumes the words behind it, so `must be screened by a specific external policy` is
+  indexed as one token with no mapping to put it back. A deployment that indexes documents it considers sensitive
+  turns the switch on and accepts the damaged text; one that indexes a repository's own documentation leaves it off.
 - Paths outside `repo_root` are dropped from metadata; only paths relative to the repository are stored. Absolute paths
   and the declared working directory are never indexed.
 - Annotation and logs carry no document content, no tokens, no hosts, no full session ids.

@@ -114,6 +114,10 @@ mode that needs a guide.
 - A mined episode (recipe, dead end, playbook) is published by the proxy to a
   Redis stream while the request happens; `llm-router-agentic-kb-worker` masks
   it and indexes it, creating the repository's collection on first use.
+  Masking is opt-in (`LLM_ROUTER_KNOWLEDGE_AGENTIC_INDEX_MASKING_ENABLED`, off by
+  default): the masker is a PII scrubber rather than a text normaliser, and on prose
+  it eats sentences, so a deployment that indexes documents it considers sensitive
+  turns it on and the one that indexes a repository's own documentation leaves it off.
 - A `session_archive` is written only when a request classified `compaction`
   goes through the proxy; there is no command that produces one.
 - The repository's markdown is published by `llm-router-agentic-kb-docs`:

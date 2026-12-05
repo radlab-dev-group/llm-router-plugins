@@ -26,6 +26,7 @@ from agentic_knowledge_support import (
     FakeSSE,
     knowledge_config,
     knowledge_event,
+    knowledge_masking_config,
     stream_message,
 )
 
@@ -148,10 +149,37 @@ def test_document_text_and_metadata_are_masked():
     event = dataclasses.replace(
         event, metadata={"paths": ["a.py"], "contact": "jane@example.com"}
     )
-    _processed, _redis, sse = run_event(event)
+    _processed, _redis, sse = run_event(event, config=knowledge_masking_config())
     document = sse.indexed[0][1][0]
     assert "jane@example.com" not in document["pages"][0]["page_content"]
     assert "jane@example.com" not in json.dumps(document["options"])
+
+
+#: The sentence that gave the switch away, quoted from this repository's own
+#: documentation.  With the masker on, its IBAN anchor reads ``must`` as the
+#: country code ``MU``, consumes the words behind it up to the length of a
+#: Mauritian account and — the ``x`` of ``external`` landing inside the run —
+#: skips the checksum that would have refused it, so the document is indexed
+#: with a hole in the middle of a sentence and no mapping to put it back.
+PROSE = (
+    "Use nask_guard when outbound content must be screened by a specific "
+    "external policy before it reaches the user."
+)
+
+
+def test_the_default_indexes_a_document_verbatim():
+    """Masking is opt-in, so a sentence is not a bank account."""
+    event = dataclasses.replace(
+        knowledge_event(kind="recipe", text=PROSE),
+        metadata={
+            "paths": ["docs/plugin-nask_guard.md"],
+            "contact": "jane@example.com",
+        },
+    )
+    _processed, _redis, sse = run_event(event)
+    document = sse.indexed[0][1][0]
+    assert PROSE in document["pages"][0]["page_content"]
+    assert "jane@example.com" in json.dumps(document["options"])
 
 
 @pytest.mark.parametrize("target", ["body", "signature", "test_command", "metadata"])
@@ -168,7 +196,7 @@ def test_masking_failure_stays_pending_and_reclaim_retries(
     entry = ("1-0", stream_message(event))
     redis = FakeRedis(messages=[entry])
     sse = FakeSSE()
-    work = worker(redis=redis, sse=sse)
+    work = worker(redis=redis, sse=sse, config=knowledge_masking_config())
     masker = work._get_masker()
 
     class FailingMasker:
@@ -225,7 +253,7 @@ def test_masking_failure_stays_pending_and_reclaim_retries(
 def test_invalid_masker_result_is_not_indexed(target, result):
     redis = FakeRedis()
     sse = FakeSSE()
-    work = worker(redis=redis, sse=sse)
+    work = worker(redis=redis, sse=sse, config=knowledge_masking_config())
     masker = work._get_masker()
 
     class InvalidMasker:
@@ -249,7 +277,9 @@ def test_invalid_masker_result_is_not_indexed(target, result):
 def test_masker_initialization_failure_is_retried_then_dropped(monkeypatch, caplog):
     redis = FakeRedis()
     sse = FakeSSE()
-    work = worker(redis=redis, sse=sse, max_attempts=2)
+    work = worker(
+        redis=redis, sse=sse, max_attempts=2, config=knowledge_masking_config()
+    )
 
     def fail():
         raise RuntimeError("jane@example.com")
@@ -272,7 +302,7 @@ def test_masker_initialization_failure_is_retried_then_dropped(monkeypatch, capl
 def test_masking_failure_does_not_block_other_documents_in_batch():
     redis = FakeRedis()
     sse = FakeSSE()
-    work = worker(redis=redis, sse=sse)
+    work = worker(redis=redis, sse=sse, config=knowledge_masking_config())
     masker = work._get_masker()
 
     class SelectiveMasker:
@@ -330,7 +360,7 @@ def test_metadata_filter_keys_are_byte_identical_to_the_reader_s():
             "contact": "jane@example.com",
         },
     )
-    _processed, _redis, sse = run_event(event)
+    _processed, _redis, sse = run_event(event, config=knowledge_masking_config())
     stored = sse.indexed[0][1][0]["options"]
 
     # The filter the reader would build for exactly this document.
@@ -370,7 +400,7 @@ def test_the_phase_survives_the_masker_like_the_other_filter_keys():
             "contact": "jane@example.com",
         },
     )
-    _processed, _redis, sse = run_event(event)
+    _processed, _redis, sse = run_event(event, config=knowledge_masking_config())
     stored = sse.indexed[0][1][0]["options"]
     assert stored["phase"] == "test"
     assert "jane@example.com" not in json.dumps(stored)

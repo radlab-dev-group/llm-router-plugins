@@ -274,6 +274,19 @@ def knowledge_config(**overrides):
     return config
 
 
+def knowledge_masking_config(**overrides):
+    """
+    A test config with the write path's masking switched on.
+
+    Masking is off by default — the masker rewrites prose, not only
+    identifiers, and the mappings are thrown away — so a test whose subject is
+    the masker asks for it here rather than inheriting it from whatever the
+    default happens to be that week.
+    """
+    overrides.setdefault("index_masking_enabled", True)
+    return knowledge_config(**overrides)
+
+
 # ------------------------------------------------------------------ fakes - -
 class FakeStore:
     """A search store that returns scripted hits and counts requests."""

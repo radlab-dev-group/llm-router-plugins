@@ -27,6 +27,21 @@ release tagged as `v<version>`.
 ## [Unreleased]
 
 ### Added
+- **The miner quotes fairly, and says when it cuts.** The diff a document
+  carries is spent file by file under a budget: an envelope is split into its
+  per-file sections, source files are quoted before generated bookkeeping
+  (`dist/`, `build/`, lockfiles, snapshots, the miner's own list), a section
+  that fits only partly is cut in front of the next `*** Update File:` header
+  rather than in the middle of a hunk, and every file the budget could not
+  reach is named in a marker — a partial document that reads as complete
+  sends the next session to apply half of a fix. The kinds that carry a whole
+  task (`playbook`, `task_solution`) quote under a wider ceiling (8000,
+  against the 4000 of a single failure's fix; the read path already holds the
+  real ceiling, the assembler quotes 1800–3000 of whatever is retrieved), and
+  a ceiling an operator lowered below a kind's own wins for every kind. The
+  cut is counted: each mining pass reports a `truncated` diagnostic, the layer
+  records `mined_docs` / `mined_truncated` per scope, and `stats` prints them
+  as `mined` / `trunc` columns beside the new `truncated_share` rate.
 - **The read path asks a better question, and answers it with less.** `_extract_keywords`
   mines the user's own sentence as well as the failure and the command — backticked
   identifiers, `snake_case` and `CamelCase` tokens included — so a `plan` or `implement`
@@ -154,6 +169,22 @@ release tagged as `v<version>`.
   says which features it could move — the varied ones inside the learnable set — so a
   scope that "learned nothing" can be read as "the corpus held no variation to learn
   from" rather than as a failure of the fit.
+
+### Changed
+- **Indexing stops masking by default; the scrubbing is an opt-in.** The worker ran
+  every document through `FastMasker` and threw the mappings away, which is the right
+  deal for a secret and the wrong one for a sentence: the IBAN anchor reads a
+  two-letter word as a country code (`must` is `MU`), consumes the words behind it up
+  to that country's account length, and — when an `x` falls inside the run, as the `x`
+  of `external` does — skips the checksum that would have refused it. A guide of this
+  repository's own came back as ``outbound content {BANK_ACCOUNT_…}nal policy``,
+  indexed with a hole in the middle of a sentence and no mapping to put the words
+  back, and the hole is what the next agent reads. Masking now hangs off
+  `write.index_masking_enabled` / `LLM_ROUTER_KNOWLEDGE_AGENTIC_INDEX_MASKING_ENABLED`,
+  default `false`: the body, the header's free-text values and the metadata are
+  written as they arrived, the masker is never constructed, and the rule that a value
+  the reader filters on is never masked holds for free. A deployment that indexes
+  documents it considers sensitive turns it on and pays for the damaged text.
 
 ### Fixed
 - **The attribution window no longer loses a verdict a turn early.** `_settle_feedback`
