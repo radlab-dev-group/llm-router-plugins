@@ -102,6 +102,35 @@ release tagged as `v<version>`.
   answers `None` for an unset variable, because "not stated" and "stated as zero"
   are different answers.
 
+- **The three plugin layers share one registry and one pipeline.** Maskers,
+  guardrails and utilities are three kinds of plugin and one shape of discovery: a
+  name in a configuration file, a factory class in a mapping the package fills at
+  import time, and one instance built on first use and kept for the session. Each
+  layer had that shape written out for itself — a `registry.py` holding three
+  mappings, a `plugin_registrator.py` holding `register` / `get` / `list_plugins`,
+  and a `pipeline.py` resolving the names it was given through them — nine files
+  and roughly 780 lines, and the copies had drifted in the places a copy always
+  drifts. `llm_router_plugins/plugin_registry.py` now holds the shape once, as
+  `PluginRegistry` and `PluginPipeline`, and the nine files keep their public names
+  as thin subclasses that supply their two mappings and the word their messages
+  use. A base class rather than a factory function, because the call syntax is the
+  contract: a deployment registers a masker of its own through
+  `MaskerRegistry.register(name=…, logger=…)` without constructing anything first,
+  and a class method reads exactly as the static one it replaced did. The sharpest
+  drift was `MaskerRegistry.register`, whose `logger` parameter was typed
+  `Optional[logging.Logger]`, given no default, and then called unguarded two lines
+  later — `register("fast_masker")` raised `TypeError` for the missing argument and
+  `register("fast_masker", logger=None)`, the value its own annotation promised was
+  allowed, raised `AttributeError: 'NoneType' object has no attribute 'info'`,
+  while its two siblings defaulted the parameter and guarded the call. The log line
+  loses its memory address on the way: two of the three wrote `f'{instance}'`,
+  which prints `<…FastMaskerPlugin object at 0x7f…>`, and all three now name the
+  class. Both pipeline docstrings that documented `apply(payload, *args, **kwargs)`
+  forwarding to the plugins are corrected — neither accepted `*args` — and none of
+  the nine files had a single test, so `tests/test_plugin_registry.py` adds 26: the
+  idempotence, the optional logger, the messages, the wiring of all three layers,
+  and what each layer's `apply` does with the instances it resolved.
+
 ### Fixed
 
 - **A fresh install of the plugins no longer needs the application that ships

@@ -348,12 +348,15 @@ README](llm_router_plugins/utils/knowledge/agentic_knowledge/README.md).
 
 ## 3. Pipelines
 
-Both masker and guardrail pipelines share the same design pattern:
+All three pipelines share one design pattern. The resolution is the same in each — an ordered list of names, registered on
+construction and resolved once — and it lives in one place, `llm_router_plugins/plugin_registry.py` (`PluginRegistry`,
+`PluginPipeline`); what differs is what `apply` does with the instances it resolved:
 
 | Class                                                     | Purpose                                                                            |
 |-----------------------------------------------------------|------------------------------------------------------------------------------------|
 | **MaskerPipeline** (`pipeline.py` – masker version)       | Executes a list of masker plugins in order, transforming the payload step‑by‑step. |
 | **GuardrailPipeline** (`pipeline.py` – guardrail version) | Executes guardrail plugins sequentially, stopping on the first failure.            |
+| **UtilsPipeline** (`pipeline.py` – utils version)         | Rewrites the request through each utility plugin in order, threading the payload.  |
 
 ### 3.1 Registration
 
@@ -361,6 +364,10 @@ Both masker and guardrail pipelines share the same design pattern:
   `GuardrailRegistry.register(name, logger)`.
 * The registry maps a string identifier (e.g. `"fast_masker"`) to a concrete plugin class, allowing pipelines to resolve
   the classes at runtime.
+* All three registries — `MaskerRegistry`, `GuardrailRegistry` and `UtilsRegistry` — subclass `PluginRegistry`: each
+  supplies its two mappings (name → factory class, name → session instance) and the word its messages use, and inherits
+  `register` / `get` / `list_plugins`. The methods are class methods, so the calls above read exactly as they always did
+  and a deployment registering a plugin of its own needs to construct nothing.
 
 ### 3.2 Configuration
 

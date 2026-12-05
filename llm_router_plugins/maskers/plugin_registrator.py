@@ -1,90 +1,37 @@
-import logging
-from typing import Optional
+"""
+Masker plugin registry.
+
+The shape, the caching and the messages belong to
+:class:`~llm_router_plugins.plugin_registry.PluginRegistry`.  This module is the
+masker layer's half of it: the two mappings the base class reads and the word
+this layer's messages use.
+"""
 
 from llm_router_plugins.maskers.registry import (
     MAIN_MASKERS_REGISTRY,
     MASKERS_REGISTRY_SESSION,
 )
+from llm_router_plugins.plugin_registry import PluginRegistry
 
 
-class MaskerRegistry:
+class MaskerRegistry(PluginRegistry):
     """
     Central registry for masker plugins.
 
-    This class provides static methods to register masker implementations,
-    retrieve a registered masker by name, and list all currently registered
-    maskers for the active session. It operates on two global registries:
+    ``MASKERS_REGISTRY_SESSION`` is the session mapping this class fills, and it
+    is the same object :mod:`~llm_router_plugins.maskers.registry` declares, so
+    a deployment that reads the mapping reads what was built rather than a copy
+    of it taken at import time.
 
-    * ``MAIN_MASKERS_REGISTRY`` – a mapping from masker names to their
-      factory callables defined by the plugin package.
-    * ``MASKERS_REGISTRY_SESSION`` – a mutable mapping that holds instantiated
-      masker objects for the duration of the current session.
+    Examples
+    --------
+    ::
 
-    All methods are static because the registry is global and does not
-    require a per ‑ instance state.
+        MaskerRegistry.register(name="fast_masker", logger=logger)
+        plugin = MaskerRegistry.get("fast_masker")
     """
 
-    @staticmethod
-    def register(name: str, logger: Optional[logging.Logger]):
-        """
-        Register a masker plugin for the current session.
-
-        The function checks that the requested ``name`` exists in the global
-        ``MAIN_MASKERS_REGISTRY``. If the masker has already been registered
-        in ``MASKERS_REGISTRY_SESSION`` the call is a no‑op. Otherwise a new
-        instance of the masker is created using the factory callable and stored
-        in the session registry.
-
-        Args:
-            name: The identifier of the masker plugin to register.
-            logger: Optional logger instance to be passed to the masker
-                constructor. The exact type is defined by the plugin
-                implementation.
-
-        Raises:
-            KeyError: If ``name`` is not present in ``MAIN_MASKERS_REGISTRY``.
-        """
-        if name not in MAIN_MASKERS_REGISTRY:
-            raise KeyError(
-                f"Masker '{name}' not found in registry: {MAIN_MASKERS_REGISTRY}"
-            )
-
-        if name in MASKERS_REGISTRY_SESSION:
-            return
-
-        _cls = MAIN_MASKERS_REGISTRY[name](logger=logger)
-        MASKERS_REGISTRY_SESSION[name] = _cls
-        logger.info(f"[masker] Registering masker '{name}' for plugin '{_cls}'")
-
-    @staticmethod
-    def get(name: str):
-        """
-        Retrieve a registered masker instance by its name.
-
-        Args:
-            name: Identifier of the masker plugin.
-
-        Returns:
-            The instantiated masker object associated with ``name``.
-
-        Raises:
-            KeyError: If the masker is not found in the session registry.
-        """
-        try:
-            return MASKERS_REGISTRY_SESSION[name]
-        except KeyError as exc:
-            raise KeyError(
-                f"Masker '{name}' not found in registry. Available plugins: "
-                f"{str(MaskerRegistry.list_plugins())}"
-            ) from exc
-
-    @staticmethod
-    def list_plugins() -> list[str]:
-        """
-        List all masker names that have been registered in the current session.
-
-        Returns:
-            A list of masker identifiers currently stored in
-            ``MASKERS_REGISTRY_SESSION``.
-        """
-        return list(MASKERS_REGISTRY_SESSION.keys())
+    _noun = "masker"
+    _log_tag = "masker"
+    _factories = MAIN_MASKERS_REGISTRY
+    _session = MASKERS_REGISTRY_SESSION

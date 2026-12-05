@@ -1,70 +1,36 @@
 """
-Helper that registers guardrail plugins on demand, similar to the masker
-registrator.
+Guardrail plugin registry.
 
-Usage:
-    GuardrailRegistry.register(name="name", logger=my_logger)
-    plugin = GuardrailRegistry.get("name")
+The shape, the caching and the messages belong to
+:class:`~llm_router_plugins.plugin_registry.PluginRegistry`.  This module is the
+guardrail layer's half of it: the two mappings the base class reads and the word
+this layer's messages use.
 """
-
-import logging
-from typing import Optional
 
 from llm_router_plugins.guardrails.registry import (
     GUARDRAILS_REGISTRY_SESSION,
     MAIN_GUARDRAILS_REGISTRY,
 )
+from llm_router_plugins.plugin_registry import PluginRegistry
 
 
-class GuardrailRegistry:
-    """Central registry for guardrail plugins."""
+class GuardrailRegistry(PluginRegistry):
+    """
+    Central registry for guardrail plugins.
 
-    @staticmethod
-    def register(name: str, logger: Optional[logging.Logger] = None) -> None:
-        """
-        Register a guardrail plugin for the current session.
+    ``GUARDRAILS_REGISTRY_SESSION`` is the session mapping this class fills, and
+    it is the same object :mod:`~llm_router_plugins.guardrails.registry`
+    declares.
 
-        Args:
-            name: Identifier of the guardrail plugin (must exist in
-                  ``MAIN_GUARDRAILS_REGISTRY``).
-            logger: Optional logger that will be passed to the plugin's
-                    constructor.
-        """
-        if name not in MAIN_GUARDRAILS_REGISTRY:
-            raise KeyError(
-                f"Guardrail '{name}' not found in registry: {MAIN_GUARDRAILS_REGISTRY}"
-            )
+    Examples
+    --------
+    ::
 
-        # Already registered – nothing to do.
-        if name in GUARDRAILS_REGISTRY_SESSION:
-            return
+        GuardrailRegistry.register(name="name", logger=my_logger)
+        plugin = GuardrailRegistry.get("name")
+    """
 
-        # Instantiate the plugin and store it in the session cache.
-        _cls = MAIN_GUARDRAILS_REGISTRY[name](logger=logger)
-        GUARDRAILS_REGISTRY_SESSION[name] = _cls
-
-        if logger:
-            logger.info(
-                f"[guardrail] Registering guardrail '{name}' for plugin '{_cls}'"
-            )
-
-    @staticmethod
-    def get(name: str):
-        """
-        Retrieve a registered guardrail plugin instance by name.
-
-        Raises:
-            KeyError: If the plugin has not been registered yet.
-        """
-        try:
-            return GUARDRAILS_REGISTRY_SESSION[name]
-        except KeyError as exc:
-            raise KeyError(
-                f"Guardrail '{name}' not found in registry. "
-                f"Available plugins: {list(GUARDRAILS_REGISTRY_SESSION.keys())}"
-            ) from exc
-
-    @staticmethod
-    def list_plugins() -> list[str]:
-        """Return the list of guardrail names currently registered in the session."""
-        return list(GUARDRAILS_REGISTRY_SESSION.keys())
+    _noun = "guardrail"
+    _log_tag = "guardrail"
+    _factories = MAIN_GUARDRAILS_REGISTRY
+    _session = GUARDRAILS_REGISTRY_SESSION
