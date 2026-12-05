@@ -380,7 +380,12 @@ def _normalize(value: Optional[str], *, digest: bool = False) -> str:
 
 def _digest_of(original: str) -> str:
     """The deterministic stand-in for a name nothing readable survives."""
-    return hashlib.sha1(original.encode("utf-8")).hexdigest()[:8]
+    # A digest of a name, not of a secret: the eight characters stand in for a
+    # scope label nothing readable survived, and a collision is reported by
+    # _collides, which every caller of this runs after it.  usedforsecurity is
+    # what the hash is, and it is also what lets a FIPS build hash anything.
+    hashed = hashlib.sha1(original.encode("utf-8"), usedforsecurity=False)
+    return hashed.hexdigest()[:8]
 
 
 def _is_a_name(value: str) -> bool:

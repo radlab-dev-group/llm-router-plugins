@@ -5,7 +5,10 @@ from setuptools import find_packages, setup
 HERE = pathlib.Path(__file__).parent
 
 LONG_DESCRIPTION = (HERE / "README.md").read_text(encoding="utf-8")
-VERSION = (HERE / ".version").read_text(encoding="utf-8")
+# Stripped because the file carries its newline: left in, setuptools reports
+# "Normalizing '0.1.9\n' to '0.1.9'" on every build, and the value the metadata
+# is built from is not the value the version file holds.
+VERSION = (HERE / ".version").read_text(encoding="utf-8").strip()
 
 setup(
     name="radlab-llm-router-plugins",
@@ -17,7 +20,17 @@ setup(
     author_email="hello@radlab.dev",
     url="https://github.com/radlab-dev-group/llm-router-plugins",
     license="Apache-2.0",
-    packages=find_packages(exclude=("tests", "docs")),
+    packages=[
+        *find_packages(exclude=("tests", "docs")),
+        # The two directories that hold the shipped configuration.  Neither has
+        # an __init__.py, so find_packages never sees them and setuptools warns
+        # that they are "absent from the packages configuration"; their JSONs
+        # reached the wheel only because include_package_data reads MANIFEST.in.
+        # Naming them is the difference between the data arriving by declaration
+        # and by accident.
+        "llm_router_plugins.resources.knowledge",
+        "llm_router_plugins.resources.routing",
+    ],
     package_data={"llm_router_plugins.resources": ["*.json"]},
     include_package_data=True,
     python_requires=">=3.10",

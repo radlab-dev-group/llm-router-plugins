@@ -186,6 +186,64 @@ release tagged as `v<version>`.
   reads as non-enabled; `RUF100` has to join the configured selection for the
   run to mean anything.
 
+- **CI runs the tools whose configuration it carries.** The workflow had one
+  job and ran one tool: pytest, on 3.12 and 3.14. `pyproject.toml` configures
+  six of them and the workflow executed one — ruff, black, pylint, bandit and
+  mypy were all configured and none was ever run. `python_requires` declared
+  `>=3.10` and no cell had installed a 3.10, and the eighteen Redis
+  integration tests in `test_codex_routing_state.py` opt in with
+  `CODEX_ROUTING_REDIS_URL` and skipped in every cell they ran in. There are
+  four jobs now: `lint` runs ruff and black over the tree, pylint and bandit
+  over the package, and reports mypy; `build` builds the archives and checks
+  them; `tests` gains 3.10 beside 3.12 and 3.14; `tests-redis` provides the
+  server, and sets the variable at job level because the test module reads it
+  once at import time. The lint job installs `.[dev]`, so the extra CI needs is
+  the extra the repository declares rather than a list in a workflow file.
+  Every push to every branch used to start all of it in full; `concurrency`
+  now cancels a superseded run on anything but `main`.
+
+- **The two linters that report a backlog are held to a number, not to
+  silence.** Pylint scores the package 9.53/10 across 100 modules and exits 30:
+  113 broad-exception-caught where a layer catches whatever a request can
+  raise, 53 too-few-public-methods on rules that exist to hold one `apply`, 47
+  too-many-arguments. Bandit reports 27 findings, 23 of them LOW — twelve
+  `random` calls a sampler is meant to make, five "hardcoded password" hits on
+  separator strings, and the miner's own `git` calls. A gate that was red on
+  the day it was written is a gate nobody reads, so both are held to a floor.
+  `.pylintrc`'s `fail-under` moves from 10 to 9.5, and the mechanism behind it
+  is worth knowing: `--fail-under` does not add to pylint's exit code, it
+  replaces it — `pylint/lint/run.py` exits 0 whenever the score reaches the
+  floor, whatever was printed above it — which is why the flag did nothing at
+  10, where the exit code could only ever have been the message bitmask.
+  Bandit is gated at medium and above, which leaves the four findings worth an
+  annotation: the scope digest, a hash of a name rather than of a secret, which
+  now says `usedforsecurity=False` — also what lets a FIPS build hash anything
+  at all; the docstore pickle the FAISS store reads back; and two
+  `from_pretrained` calls on a model path the deployment configures. mypy is
+  reported rather than gated, at 403 errors across 77 of the 139 modules.
+
+- **Building the distribution is checked, and the build stops warning.**
+  `python -m build` had never run in CI, and running it turns up three things.
+  `twine check --strict` passes on both artifacts — and it reads the metadata,
+  never the file list, so `scripts/packaging/check_archive.py` reads the file
+  list back out: the five JSONs the package loads its shipped configuration
+  from, and the `.version` file `setup.py` reads for its version. Those are what
+  `MANIFEST.in` promises, and a distribution can lose either without a test
+  noticing, because `test_package_dependencies` walks the checkout and not the
+  archive. `setup.py` read `.version` without stripping it, so every build
+  printed "Normalizing '0.1.9\n' to '0.1.9'" and the value the metadata was
+  built from was not the value in the file. And `resources/knowledge` and
+  `resources/routing` hold no `__init__.py`, so `find_packages` never saw them
+  and setuptools warned that they were "absent from the packages configuration":
+  their JSONs reached the wheel only because `include_package_data` reads
+  `MANIFEST.in`. Both are named in `packages` now, and one warning is left on
+  purpose — setuptools deprecates the `License ::` classifiers in favour of an
+  SPDX `license` string, which wants setuptools 77 as the build floor and
+  belongs with a release. The script sits in `scripts/packaging/` rather than
+  `scripts/dist/` because `.gitignore`'s `dist/` matches at any depth: under
+  that name it was invisible to git, to black's exclude and to ruff at once,
+  and `black --check` went on reporting 199 files instead of 200.
+
 ### Fixed
 
 - **A fresh install of the plugins no longer needs the application that ships

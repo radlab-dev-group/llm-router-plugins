@@ -514,7 +514,9 @@ class EmbeddingRouter:
         faiss = _import_faiss()
         faiss_index = faiss.read_index(index_path)
         with open(docstore_path, "rb") as fh:
-            docstore = pickle.load(fh)
+            # The file _persist wrote into this directory, beside the index it
+            # belongs to; nothing outside the deployment writes it.
+            docstore = pickle.load(fh)  # nosec B301
 
         # Verify dimensionality matches the current model
         if self._model is not None:

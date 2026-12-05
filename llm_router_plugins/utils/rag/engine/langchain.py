@@ -227,8 +227,12 @@ class LangChainRAG:
         self.doc_store = InMemoryDocstore()
 
         self.device = device
-        self.tokenizer = AutoTokenizer.from_pretrained(embedder_path)
-        self.model = AutoModel.from_pretrained(embedder_path).to(device)
+        # embedder_path is the operator's own configuration — a directory on
+        # disk or a hub name the deployment names — so there is no revision to
+        # pin without pinning the deployment to one.
+        self.tokenizer = AutoTokenizer.from_pretrained(embedder_path)  # nosec B615
+        model = AutoModel.from_pretrained(embedder_path)  # nosec B615
+        self.model = model.to(device)
 
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap

@@ -47,7 +47,7 @@ select = ["E", "F", "W", "I", "B", "C4", "SIM"]
 skips = ["B101", "B110", "B112"]
 
 # --------------------------------------------------------------------- typing --
-# `strict` is the target, not yet a gate: 407 errors stand across 79 of the 137
+# `strict` is the target, not yet a gate: 403 errors stand across 77 of the 139
 # modules, so CI reports the count instead of failing on it.  The bulk are the
 # strict-only rules (untyped definitions and calls, generic parameters,
 # `warn_return_any`); the ~150 that survive a relaxed baseline are the arg-type,
