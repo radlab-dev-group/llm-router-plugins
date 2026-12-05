@@ -1439,7 +1439,6 @@ def _reverted_paths(turn: AgentTurn) -> List[str]:
     was not kept.
     """
     arguments = _call_arguments(turn)
-    texts = _output_texts(turn)
     patched: Dict[str, str] = {}
     reverts: List[str] = []
     for item in turn.activity:
@@ -1467,9 +1466,8 @@ def _reverted_paths(turn: AgentTurn) -> List[str]:
                     # The difference is in the lines: lines the first patch
                     # added and the second removes are an undo, and they are
                     # the only kind that is.
-                    if _undoes(patched[path], body):
-                        if path not in reverts:
-                            reverts.append(path)
+                    if _undoes(patched[path], body) and path not in reverts:
+                        reverts.append(path)
                 else:
                     patched[path] = body
     return reverts
@@ -1715,9 +1713,7 @@ def _is_nontrivial_tool_command(cmd: str) -> bool:
         )
     ):
         return len(c.split()) > 1
-    if "-" in c and len(c.split()) > 1:
-        return True
-    return False
+    return bool("-" in c and len(c.split()) > 1)
 
 
 # ------------------------------------------------------------------ bootstrap --
@@ -1933,6 +1929,4 @@ def _is_noise_path(path: str) -> bool:
     name = str(path).rsplit("/", 1)[-1].lower()
     if name in _NOISE_FILENAMES or name.endswith(_NOISE_SUFFIXES):
         return True
-    if name.endswith((".pyc", ".pyo")):
-        return True
-    return False
+    return bool(name.endswith((".pyc", ".pyo")))

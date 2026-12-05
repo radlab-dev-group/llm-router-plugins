@@ -11,7 +11,7 @@ import json
 import math
 import random
 import time
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, replace
 from typing import Optional
 
 import pytest
@@ -140,7 +140,7 @@ def corpus(count: int, signal: bool, seed: int = 7) -> list:
     rng = random.Random(seed)
     label_rng = random.Random(seed + 1000)
     features_rows = []
-    for index in range(count):
+    for _ in range(count):
         matched = rng.random() < 0.5
         score = rng.random()
         rank = rng.randrange(5)
@@ -152,7 +152,7 @@ def corpus(count: int, signal: bool, seed: int = 7) -> list:
         label_rng.shuffle(labels)
     rows = []
     for index, ((matched, score, rank), label) in enumerate(
-        zip(features_rows, labels)
+        zip(features_rows, labels, strict=True)
     ):
         rows.append(
             FeedbackSample(
@@ -1036,7 +1036,7 @@ def test_snapshot_type_is_exported_and_immutable():
         ranker=ContextRanker(),
     )
     assert snapshot.neutral is True
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         snapshot.scope = "other"  # type: ignore[misc]
 
 
@@ -1296,7 +1296,7 @@ def test_arms_are_copied_into_the_published_snapshot():
     feat = CandidateFeatures(kind="recipe", mode="plan", score=0.9)
     # The request path feeds the bandit.
     bandit = SourceBandit(config=config, rng=random.Random(19))
-    for i in range(10):
+    for _i in range(10):
         bandit.observe("plan", "recipe", 1.0, chars=300)
     # The learner fits and publishes, copying the arms.
     samples = [
@@ -1447,7 +1447,6 @@ def test_a_greedy_ranking_leaves_the_verdict_greedy():
 def test_a_later_greedy_ranking_does_not_downgrade_an_explored_one():
     """One draw in a generation makes the generation an exploring one."""
     policy = LearningPolicy(config=LearningConfig(enabled=True, explore_rate=1.0))
-    features = CandidateFeatures(kind="recipe", mode="debug", score=0.7)
     policy._remember_exploration("recipe:20260101:a", True)
     policy._remember_exploration("recipe:20260101:a", False)
     assert policy._ranked_exploration.get("recipe:20260101:a") is True
@@ -1600,7 +1599,7 @@ def test_the_interactions_and_the_state_the_document_sits_in_reach_the_vector():
     both halves must name the class, and neither may name it differently.
     """
     plain = CandidateFeatures(kind="recipe", mode="debug", score=0.5)
-    indexed = {name: value for name, value in zip(FEATURE_NAMES, plain.vector())}
+    indexed = dict(zip(FEATURE_NAMES, plain.vector(), strict=True))
     assert indexed["score_x_path"] == 0.0
     assert indexed["sig_x_cmd"] == 0.0
     assert indexed["agent_loop_level"] == 0.0
@@ -1622,7 +1621,7 @@ def test_the_interactions_and_the_state_the_document_sits_in_reach_the_vector():
         error_class="KeyError",
         doc_error_class="keyerror",
     )
-    indexed = dict(zip(FEATURE_NAMES, met.vector()))
+    indexed = dict(zip(FEATURE_NAMES, met.vector(), strict=True))
     assert indexed["score_x_path"] == pytest.approx(0.5)
     assert indexed["sig_x_cmd"] == 1.0
     assert indexed["agent_loop_level"] == 1.0
@@ -1633,7 +1632,7 @@ def test_the_interactions_and_the_state_the_document_sits_in_reach_the_vector():
     # still the class, and one side naming none is no match at all.
     assert indexed["error_class_match"] == 1.0
     missing = replace(met, error_class="")
-    indexed = dict(zip(FEATURE_NAMES, missing.vector()))
+    indexed = dict(zip(FEATURE_NAMES, missing.vector(), strict=True))
     assert indexed["error_class_match"] == 0.0
 
 

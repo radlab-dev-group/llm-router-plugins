@@ -33,13 +33,13 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.escalation import (
 
 
 def turn(**overrides):
-    base = dict(
-        agent="codex",
-        scope="webapp",
-        mode="debug",
-        routing_source="phase",
-        model="small-model",
-    )
+    base = {
+        "agent": "codex",
+        "scope": "webapp",
+        "mode": "debug",
+        "routing_source": "phase",
+        "model": "small-model",
+    }
     base.update(overrides)
     return AgentTurn(**base)
 

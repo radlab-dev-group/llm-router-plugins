@@ -335,11 +335,9 @@ class BankAccountRule(BaseRule):
         if expected_len is not None and len(cleaned) != expected_len:
             return False  # wrong length for this country
 
+        # A masked IBAN carries X groups where the checksum digits were.
         has_x = "X" in iban or "x" in iban
-        if not has_x and is_valid_iban(cleaned) != 1:
-            return False  # invalid checksum
-
-        return True
+        return has_x or is_valid_iban(cleaned) == 1
 
     def apply(
         self, text: str, anonymizer_fn: Optional[Callable[[str, str], str]] = None
@@ -401,10 +399,8 @@ class BankAccountRule(BaseRule):
                     r"[ \t\n\r\v\f-]*[A-Za-z0-9Xx]+(?:[ \t\-][A-Za-z0-9Xx]+)*",
                     text[pos:],
                 )
-                if bban_match:
-                    end_pos = pos + bban_match.end()
-                else:
-                    end_pos = pos  # nothing after check digits
+                # No match leaves the position where it stands.
+                end_pos = pos + bban_match.end() if bban_match else pos
 
             candidate = text[anchor_start:end_pos]
             cleaned = re.sub(r"[\s\-]+", "", candidate).upper()

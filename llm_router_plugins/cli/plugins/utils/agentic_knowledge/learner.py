@@ -15,6 +15,7 @@ this process only says, with the numbers, what they would earn if changed.
 """
 
 import argparse
+import contextlib
 import json
 import logging
 import pathlib
@@ -228,13 +229,11 @@ class Learner:
         """Remember where this pass stopped, so the next one starts there."""
         if self._client is None or not last_id or last_id == "0-0":
             return
-        try:
+        # A cursor that will not persist means the next pass re-reads what this
+        # one read.  Labels are deduplicated by key, so the corpus is the same;
+        # only the work is repeated, which is not a corruption.
+        with contextlib.suppress(Exception):
             self._client.set(self._cursor_key, last_id)
-        except Exception:
-            # A cursor that will not persist means the next pass re-reads what
-            # this one read.  Labels are deduplicated by key, so the corpus is
-            # the same; only the work is repeated, which is not a corruption.
-            pass
 
     def drain_and_fit(
         self,
@@ -780,7 +779,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps({"arms": learner.arm_summary()}, sort_keys=True))
         return 0
     if args.show:
-        for scope, report in (result.get("scopes") or {}).items():
+        for scope, _report in (result.get("scopes") or {}).items():
             snapshot = load_snapshot(client, scope, key_prefix=self_prefix)
             if snapshot is not None:
                 print(

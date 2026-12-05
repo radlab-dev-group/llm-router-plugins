@@ -7,6 +7,7 @@ engine (read) or the stream (write) is actually configured, and an invalid
 policy raises rather than silently falling back.
 """
 
+import dataclasses
 import pathlib
 import sys
 
@@ -422,7 +423,7 @@ def test_a_working_redis_connection_leaves_no_error(monkeypatch):
 
 def test_mode_and_source_policies_are_frozen():
     policy = ModePolicy(name="debug", sources=(SourcePolicy("recipe", 1.0, 3),))
-    with pytest.raises(Exception):
+    with pytest.raises(dataclasses.FrozenInstanceError):
         policy.max_chars = 1  # type: ignore[misc]
 
 
@@ -531,7 +532,6 @@ def test_the_retrieval_legs_are_switchable_from_the_environment(
 
 
 def test_the_bundled_policy_can_ask_for_a_reranker():
-    monkeypatch_env = True
     raw = '{"read": {"rerank_results": true, "hybrid_search": false}}'
     import os
 

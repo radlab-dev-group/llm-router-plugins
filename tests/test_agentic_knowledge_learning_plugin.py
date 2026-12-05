@@ -249,9 +249,7 @@ def test_the_annotation_names_the_multiplier_of_each_candidate():
     # The hits this block injected are weighed by the learner, and the
     # annotation says so per candidate: the multiplier the vote carried, the
     # model that produced it, and whether the read was an exploration.
-    hits = {
-        name: detail for name, detail in (learning.get("candidates") or {}).items()
-    }
+    hits = dict((learning.get("candidates") or {}).items())
     assert hits, "the candidate the learner weighed is not named in the annotation"
     for name, detail in hits.items():
         assert name.startswith("recipe:")

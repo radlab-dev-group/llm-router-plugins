@@ -19,6 +19,7 @@ that proceeds, never an exception.  The only invariant is that a request the
 plugin cannot serve comes back the very object it was given.
 """
 
+import contextlib
 import logging
 import math
 import threading
@@ -630,7 +631,8 @@ class AgenticKnowledgePlugin(PluginInterface):
         # failure as a loop would report a single stumble as the thing the
         # layer exists to end, so the two are counted apart.
         loop_threshold = getattr(self._config, "loop_threshold", 1)
-        try:
+        # A scoreboard is never a reason to fail a request.
+        with contextlib.suppress(Exception):
             self._metrics.record(
                 turn.scope,
                 turns=1,
@@ -640,8 +642,6 @@ class AgenticKnowledgePlugin(PluginInterface):
                 loops=1 if decision.loop_count >= loop_threshold else 0,
                 escalations=1 if decision.action == ACTION_ESCALATE else 0,
             )
-        except Exception:  # a scoreboard is never a reason to fail a request
-            pass
 
     def _assemble(
         self,
@@ -734,10 +734,9 @@ class AgenticKnowledgePlugin(PluginInterface):
                 # not the engine was asked it.
                 counts["memo_hits"] = memo_hits
             if counts:
-                try:
+                # A scoreboard is never a reason to fail a read.
+                with contextlib.suppress(Exception):
                     self._metrics.record(turn.scope, **counts)
-                except Exception:  # a scoreboard is never a reason to fail a read
-                    pass
         if skipped:
             # The reads the operator will otherwise conclude never happened.
             # Both numbers go in the line because the usual cause is not a
@@ -1502,10 +1501,9 @@ class AgenticKnowledgePlugin(PluginInterface):
                 "mined_truncated": counts.get("truncated", 0),
             }
             if any(mined.values()):
-                try:
+                # A scoreboard is never a reason to fail a turn.
+                with contextlib.suppress(Exception):
                     self._metrics.record(turn.scope, **mined)
-                except Exception:  # a scoreboard is never a reason to fail a turn
-                    pass
         return result
 
     def _publish(

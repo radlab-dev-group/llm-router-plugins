@@ -98,30 +98,35 @@ def iter_requests(path):
     """
     buffer = []
     started_at = None
-    for number, raw in enumerate(open(path, encoding="utf-8", errors="replace"), 1):
-        line = raw.rstrip("\n")
-        match = LINE_RE.match(line)
-        if buffer:
-            if line == "}":
-                body = "\n".join(buffer) + "\n}"
-                buffer, (start_line, start_ts) = [], started_at
-                try:
-                    payload = json.loads(body)
-                except (ValueError, RecursionError):
-                    iter_requests.dropped += 1
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for number, raw in enumerate(handle, 1):
+            line = raw.rstrip("\n")
+            match = LINE_RE.match(line)
+            if buffer:
+                if line == "}":
+                    body = "\n".join(buffer) + "\n}"
+                    buffer, (start_line, start_ts) = [], started_at
+                    try:
+                        payload = json.loads(body)
+                    except (ValueError, RecursionError):
+                        iter_requests.dropped += 1
+                        continue
+                    if isinstance(payload, dict):
+                        yield {
+                            "line": start_line,
+                            "ts": start_ts,
+                            "payload": payload,
+                        }
                     continue
-                if isinstance(payload, dict):
-                    yield {"line": start_line, "ts": start_ts, "payload": payload}
+                if match:
+                    iter_requests.dropped += 1
+                    buffer, started_at = [], None
+                    continue
+                buffer.append(line)
                 continue
-            if match:
-                iter_requests.dropped += 1
-                buffer, started_at = [], None
-                continue
-            buffer.append(line)
-            continue
-        if match and line.endswith("{"):
-            started_at = (number, match.group(1))
-            buffer = ["{"]
+            if match and line.endswith("{"):
+                started_at = (number, match.group(1))
+                buffer = ["{"]
     iter_requests.truncated += 1 if buffer else 0
 
 
@@ -146,13 +151,14 @@ def pair_with_decisions(path, requests):
         Requests with ``recorded`` filled in when a decision followed.
     """
     decisions = []
-    for number, raw in enumerate(open(path, encoding="utf-8", errors="replace"), 1):
-        match = LINE_RE.match(raw.rstrip("\n"))
-        if not match:
-            continue
-        decision = parse_decision(match.group(4))
-        if decision:
-            decisions.append((number, decision))
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for number, raw in enumerate(handle, 1):
+            match = LINE_RE.match(raw.rstrip("\n"))
+            if not match:
+                continue
+            decision = parse_decision(match.group(4))
+            if decision:
+                decisions.append((number, decision))
 
     index = 0
     for request in requests:

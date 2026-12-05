@@ -27,7 +27,8 @@ _JSON_PATH = (
     / "routing"
     / "simple_semantic.json"
 )
-_json = json.load(open(_JSON_PATH, "r", encoding="utf-8"))
+with _JSON_PATH.open("r", encoding="utf-8") as handle:
+    _json = json.load(handle)
 _settings = _json["settings"]
 
 _DEFAULT_MODELS: list = list(_settings["default_models"].values())

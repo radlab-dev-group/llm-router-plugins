@@ -55,6 +55,7 @@ so ``--help`` and the unit tests need neither Redis nor ``sse_lib`` installed.
 """
 
 import argparse
+import contextlib
 import json
 import logging
 import os
@@ -975,7 +976,7 @@ class KnowledgeIndexWorker:
             return 0
         collection = self._config.collection(event.scope, KIND_DOC)
         wanted = (
-            {name for name in names}
+            set(names)
             | {f"{name}{ENGINE_NAME_SUFFIX}" for name in names}
             | {f"{name}{_DOC_FILE_SUFFIX}" for name in names}
         )
@@ -1433,10 +1434,10 @@ class KnowledgeIndexWorker:
         if threading.current_thread() is not threading.main_thread():
             return
         for signum in (signal.SIGINT, signal.SIGTERM):
-            try:
+            # A handler that cannot be installed here is not a reason to stop;
+            # the loop still ends on its own at the end of the tuple.
+            with contextlib.suppress(ValueError, OSError):
                 signal.signal(signum, lambda *_: self.stop())
-            except (ValueError, OSError):  # not installable here; loop still ends
-                pass
 
     def _log(self, level: str, message: str, *args: Any) -> None:
         """Emit one log line when a logger was given."""

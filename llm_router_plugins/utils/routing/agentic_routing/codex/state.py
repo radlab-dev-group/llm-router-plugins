@@ -1850,7 +1850,7 @@ def resolve_memory(
     retired = previous.retired_generations if previous else ()
     if previous and not same and previous.generation:
         retired = _bounded(retired + (previous.generation,), config.max_events)
-    for item, token in zip(activity[start:], tokens[start:]):
+    for item, token in zip(activity[start:], tokens[start:], strict=True):
         if token in history:
             continue
         produced = None

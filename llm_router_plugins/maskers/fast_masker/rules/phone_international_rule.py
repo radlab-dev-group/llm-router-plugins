@@ -22,7 +22,7 @@ class PhoneInternationalRule(BaseRule):
     _PHONE_INTL_REGEX = r"""
         (?<!\w)                              # not preceded by a word character
         (?:\(\+?\d{1,3}\)|\+\d{1,3})        # country code: (+48), +48
-        (?:[\s\-\.]*\(0?\d{1,4}\)|(?:[\s\-\.]*\d{1,4})){2,5} # subscriber groups (with optional parens around area code)
+        (?:[\s\-\.]*\(0?\d{1,4}\)|(?:[\s\-\.]*\d{1,4})){2,5} # subscriber groups (parens optional)
         (?!\d)                               # not followed by another digit
     """
 

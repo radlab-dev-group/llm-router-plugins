@@ -55,7 +55,7 @@ add_repo_to_path()
 from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     config as codex_config,
 )
-from llm_router_plugins.utils.routing.agentic_routing.codex import (
+from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     plugin as codex_plugin,
 )
 

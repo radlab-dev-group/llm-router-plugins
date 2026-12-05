@@ -248,7 +248,7 @@ class LangChainRAG:
         chunks, meta = self._split_into_chunks(texts)
         docs = [
             Document(page_content=chunk, metadata=m)
-            for chunk, m in zip(chunks, meta)
+            for chunk, m in zip(chunks, meta, strict=True)
         ]
 
         for start_idx in range(0, len(docs), batch_size):

@@ -1611,7 +1611,8 @@ class TestActiveWorkPhase:
             (
                 "Przejrzyj commity",
                 "apply_patch",
-                "*** Begin Patch\n*** Update File: CHANGELOG.md\n@@\n+Added endpoint\n*** End Patch",
+                "*** Begin Patch\n*** Update File: CHANGELOG.md\n@@\n"
+                "+Added endpoint\n*** End Patch",
                 "implement",
             ),
         ],
@@ -1649,7 +1650,8 @@ class TestActiveWorkPhase:
                     "type": "custom_tool_call",
                     "name": "apply_patch",
                     "call_id": "patch",
-                    "input": "*** Begin Patch\n*** Update File: CHANGELOG.md\n@@\n+Entry\n*** End Patch",
+                    "input": "*** Begin Patch\n*** Update File: CHANGELOG.md\n@@\n"
+                    "+Entry\n*** End Patch",
                 },
                 {
                     "type": "custom_tool_call_output",

@@ -84,7 +84,7 @@ from extract_payloads import iter_requests, pair_with_decisions  # noqa: E402
 from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     config as codex_config,
 )
-from llm_router_plugins.utils.routing.agentic_routing.codex import (
+from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     plugin as codex_plugin,
 )
 

@@ -425,7 +425,7 @@ class TestLearnerCursor:
 def _two_snapshots(client, config, seeds=(11, 12), counts=(30, 50)):
     """Two accepted fits of one scope, the second replacing the first."""
     built = []
-    for seed, count in zip(seeds, counts):
+    for seed, count in zip(seeds, counts, strict=True):
         snapshot = train_ranker(
             _corpus(count, seed),
             "repo",
@@ -597,7 +597,6 @@ def test_a_pass_with_three_accepted_scopes_writes_the_meta_prior():
         meta_prior_min_scopes=3,
     )
     learner = Learner(config=cfg, client=store)
-    feat = CandidateFeatures(score=0.9, exposure=1, budget_chars=100)
 
     def seed_scope(scope, bias):
         # Enough labelled, separating samples for the fit to accept.
@@ -624,7 +623,7 @@ def test_a_pass_with_three_accepted_scopes_writes_the_meta_prior():
     seed_scope("alpha", 1)
     seed_scope("beta", 1)
     seed_scope("gamma", 1)
-    result = learner.drain_and_fit(count=500, max_records=2000)
+    learner.drain_and_fit(count=500, max_records=2000)
     prior = store.values.get(meta_prior_key("agentic-kb"))
     assert prior is not None, "three accepted scopes wrote no prior"
     written = json.loads(prior)
@@ -795,7 +794,7 @@ def test_the_bootstrap_git_flag_mines_fix_commits_and_publishes(tmp_path):
 
 
 def test_the_bootstrap_git_flag_needs_a_scope(tmp_path):
-    """A bootstrap writes documents, and a document without a repository is a recipe about nowhere."""
+    """A bootstrap writes documents, and a document with no repository is a recipe about nowhere."""
     import argparse
     import io as _io
     import logging

@@ -288,9 +288,7 @@ class QueryBuilder:
             return False
         if (_failure_signature(turn) or "").strip():
             return False
-        if (_test_command(turn) or "").strip():
-            return False
-        return True
+        return not (_test_command(turn) or "").strip()
 
     def keywords_for(self, turn: AgentTurn) -> Tuple[str, ...]:
         """Extract lexical/BM25 keywords: exception types, symbols, paths."""

@@ -922,7 +922,7 @@ class ContextRanker:
     def predict(self, features: CandidateFeatures) -> float:
         """``P(useful)`` for one candidate, in ``0 … 1``."""
         vector = features.vector()
-        z = sum(w * x for w, x in zip(self.weights, vector))
+        z = sum(w * x for w, x in zip(self.weights, vector, strict=True))
         return _sigmoid(z)
 
     def std(self, features: CandidateFeatures) -> float:
@@ -1909,7 +1909,9 @@ class FeedbackLog:
         """
         now = time.time()
         draws = list(explorations) if explorations is not None else []
-        for index, (item, name) in enumerate(zip(features, document_names)):
+        for index, (item, name) in enumerate(
+            zip(features, document_names, strict=True)
+        ):
             self.append(
                 FeedbackSample(
                     scope=scope,
@@ -2070,7 +2072,7 @@ class LabelStore:
                     value = value.decode()
                 raw[str(field_name)] = str(value)
         rows: List[FeedbackSample] = []
-        for field_name, value in raw.items():
+        for _field_name, value in raw.items():
             try:
                 rows.append(FeedbackSample.from_json(json.loads(value)))
             except (TypeError, ValueError):
@@ -2503,7 +2505,7 @@ def _correlation(left: Sequence[float], right: Sequence[float]) -> float:
     numerator = 0.0
     square_left = 0.0
     square_right = 0.0
-    for x, y in zip(left, right):
+    for x, y in zip(left, right, strict=True):
         dx = x - mean_left
         dy = y - mean_right
         numerator += dx * dy

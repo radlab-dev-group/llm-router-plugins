@@ -25,6 +25,52 @@ release tagged as `v<version>`.
 
 ## 0.1.10
 
+### Changed
+
+- **The tools' configuration lives in one file, and one owner per job on the line
+  length.** The repository carried configuration for five tools and enforced none
+  of them: a 463-line `.pylintrc`, a `mypy.ini` that asked for strict, `setup.cfg`
+  and `tox.ini` holding the same `[flake8]` section twice, and `.bandit` beside a
+  `[tool.bandit]` that said the same thing again — so a rule could be written down
+  and never run, and nothing said which of the four line-length figures in the tree
+  a change had to satisfy. `pyproject.toml` owns all of it now: `[build-system]`
+  declares the backend instead of leaning on setuptools' fallback, `[tool.ruff]`
+  and `[tool.mypy]` replace the two standalone files, and `setup.cfg`, `tox.ini`,
+  `.bandit` and `mypy.ini` are deleted — `tox.ini` never had a `[tox]` section, it
+  was a second copy of the flake8 config. Ruff takes flake8's place with the
+  selection that names a defect rather than a preference: pyflakes, pycodestyle,
+  isort, bugbear, comprehensions and simplify. `UP` is left out on purpose, since
+  pyupgrade would ask for roughly 1700 `Dict`/`Optional` rewrites, and `RUF` stays
+  out because its rules overlap the selection above. Black writes at 85 columns —
+  24 of the 196 files had drifted to it, 89 sat at 88 and 119 at 100 — while the
+  linters read a 100-column ceiling, because black cannot split a long docstring,
+  comment or URL and a rule that reports those turns every one of them into a
+  `noqa`.
+  `pip install ".[dev]"` installs the test runner and the tools CI gates on, and
+  `dev` is left out of the set `test_package_dependencies` checks a bare import
+  against: it installs tools, and a tool in that set would be licensed as a
+  dependency of the package. One finding worth writing down: bandit looks for its
+  configuration under the paths it is given, so `bandit -r llm_router_plugins`
+  never saw the table at the repository root and reported the three skips the
+  project made; the run now names the file.
+
+- **The findings the new selection reports are cleared.** 265 of them, 184 of them
+  mechanical: black reflowed 24 files — the drift had accumulated wherever a change
+  landed without the formatter, heaviest in the knowledge layer — and ruff's isort
+  then ordered 171 files' imports. The rest were taken by hand. Twenty-five `zip()`
+  calls now say `strict=True`, which is the difference between a length mismatch
+  being reported and being quietly truncated to the shorter input; a
+  `try`/`except`/`pass` wrapped around a scoreboard write becomes
+  `contextlib.suppress`, so the reason a counter is allowed to fail a turn is
+  written once instead of beside `pass`; and the `open()` calls that stayed open for
+  the life of the loop they iterate are context managers. Alongside them: a `raise`
+  inside an `except` says `from`, a `pytest.raises(Exception)` is narrowed to the
+  error the dataclass actually raises, a loop variable nobody reads is named `_`,
+  a nested `if` that only ever ran together becomes one condition, and the
+  `if`/`else` that returned a boolean is the boolean. Nothing changes behaviour,
+  and the suite reads the same before and after: 2520 passed, 10 failed, 20
+  skipped, 23 errors, both runs.
+
 ## 0.1.9
 
 ### Added

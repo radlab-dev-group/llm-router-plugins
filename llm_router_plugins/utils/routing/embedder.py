@@ -269,7 +269,7 @@ class EmbeddingRouter:
 
         # Aggregate scores per target
         target_scores: Dict[str, List[float]] = {}
-        for s, doc_id in zip(scores[0], doc_ids[0]):
+        for s, doc_id in zip(scores[0], doc_ids[0], strict=True):
             if doc_id < 0:
                 continue
             tname = self._doc_store.get(doc_id, "unknown")

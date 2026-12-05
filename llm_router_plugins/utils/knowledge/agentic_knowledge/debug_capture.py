@@ -22,6 +22,7 @@ else the agent sent.  They are a debugging aid for a machine the operator
 controls, never a log line, and they are never emitted by the layer otherwise.
 """
 
+import contextlib
 import json
 import os
 import time
@@ -114,10 +115,8 @@ def _prune(directory: Path, keep: int) -> None:
     """Keep only the newest *keep* capture files."""
     files = sorted(directory.glob("kb-*.json"))
     for stale in files[: max(0, len(files) - keep)]:
-        try:
+        with contextlib.suppress(OSError):
             stale.unlink()
-        except OSError:
-            pass
 
 
 def _item_shapes(payload: Any) -> Dict[str, int]:
@@ -201,9 +200,8 @@ def replay(path: Path) -> str:
     for item in turn.activity:
         if item.kind == "function_call":
             calls[item.name or "?"] = calls.get(item.name or "?", 0) + 1
-    lines.append(
-        f"activity={len(turn.activity)} tools=[{','.join(f'{k}:{v}' for k, v in sorted(calls.items())) or '-'}]"
-    )
+    tools = ",".join(f"{k}:{v}" for k, v in sorted(calls.items())) or "-"
+    lines.append(f"activity={len(turn.activity)} tools=[{tools}]")
     lines.append(f"evidence={len(turn.evidence)}[{_evidence_shape(turn.evidence)}]")
     miner = EpisodeMiner(
         test_mode=getattr(adapter.phase_rules, "test_mode", "test") or "test"

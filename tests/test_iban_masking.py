@@ -58,7 +58,7 @@ test_cases = [
 
 pattern = re.compile(spaced_dashed_fixed, re.IGNORECASE)
 
-for iban, cc, expected_len in test_cases:
+for iban, _cc, expected_len in test_cases:
     # The regex needs to match the full IBAN including spaces/hyphens.
     # But \b at start means word boundary, and the pattern consumes all chars after CC.
     # For spaced/dashed: we need the BBAN to consume separators correctly.

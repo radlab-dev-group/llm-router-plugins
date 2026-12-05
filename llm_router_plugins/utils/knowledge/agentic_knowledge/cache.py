@@ -597,7 +597,7 @@ class FeedbackTracker:
         except Exception:
             rows = [client.hgetall(key) for key in keys]
         prefix = f"{self._key_prefix}:fb:"
-        for key, raw in zip(keys, rows):
+        for key, raw in zip(keys, rows, strict=True):
             if not raw:
                 continue
             up = raw.get(b"upvotes") or raw.get("upvotes") or 0

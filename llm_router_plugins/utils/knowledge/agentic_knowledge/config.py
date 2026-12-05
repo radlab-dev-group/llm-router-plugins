@@ -1781,8 +1781,8 @@ def _parse_json_map(raw: str, label: str) -> Dict[str, Any]:
     """Read a JSON object out of an environment variable."""
     try:
         decoded = json.loads(raw)
-    except ValueError:
-        raise ValueError(f"{label} must be a JSON object, got {raw!r}")
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a JSON object, got {raw!r}") from exc
     if not isinstance(decoded, dict):
         raise ValueError(f"{label} must be a JSON object, got {raw!r}")
     return decoded

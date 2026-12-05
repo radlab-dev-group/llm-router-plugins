@@ -112,7 +112,7 @@ class LangchainRAGPlugin(PluginInterface):
 
         parts: list[str] = []
         docs = self.rag.search(text_as_query, top_n=10)
-        for d, s in docs:
+        for d, _s in docs:
             parts.append("\n\n" + d.page_content.strip() + "\n")
 
         if parts:

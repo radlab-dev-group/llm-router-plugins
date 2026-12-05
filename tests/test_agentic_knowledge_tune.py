@@ -64,7 +64,7 @@ def test_a_grid_point_moves_the_four_numbers_and_nothing_else():
     for name, policy in variant.modes.items():
         original = config.modes[name]
         assert policy.max_chars == original.max_chars
-        for source, before in zip(policy.sources, original.sources):
+        for source, before in zip(policy.sources, original.sources, strict=True):
             expected = 1.25 if source.category == "recipe" else before.weight
             assert source.weight == pytest.approx(expected)
     # And the original is untouched: a grid that writes through to the policy
@@ -74,7 +74,7 @@ def test_a_grid_point_moves_the_four_numbers_and_nothing_else():
         assert all(
             source.weight == before.weight
             for source, before in zip(
-                policy.sources, base_config().modes[name].sources
+                policy.sources, base_config().modes[name].sources, strict=True
             )
         )
 
@@ -247,8 +247,6 @@ def test_the_markdown_justifies_the_choice_with_the_numbers():
 
 
 def test_the_json_report_names_the_grid_and_the_winner(tmp_path):
-    config = base_config()
-    sessions = load_sessions(DATASET)
     out = tmp_path / "report.json"
     code = tune_main(
         [
@@ -304,15 +302,15 @@ def test_the_tune_never_writes_to_the_policy():
 
 # ------------------------------------------------------ the split of the grid
 def _tiny_tune(config, sessions, **overrides):
-    args = dict(
-        min_similarity=[config.min_similarity],
-        strong_recipe_score=[config.strong_recipe_score],
-        loop_threshold=[config.loop_threshold],
-        weight_factors=[1.0],
-        weight_categories=[],
-        lam=0.001,
-        precision_floor=0.8,
-    )
+    args = {
+        "min_similarity": [config.min_similarity],
+        "strong_recipe_score": [config.strong_recipe_score],
+        "loop_threshold": [config.loop_threshold],
+        "weight_factors": [1.0],
+        "weight_categories": [],
+        "lam": 0.001,
+        "precision_floor": 0.8,
+    }
     args.update(overrides)
     return tune(config=config, sessions=sessions, **args)
 
@@ -603,6 +601,7 @@ def test_the_bayesian_search_spends_the_budget_and_is_deterministic():
         for left, right in zip(
             [dict(point) for point in first["points"]],
             [dict(point) for point in again["points"]],
+            strict=True,
         )
     )
     # A different seed proposes a different walk of the same space.
@@ -660,8 +659,8 @@ def test_the_write_policy_flag_writes_a_proposal_the_layer_never_reads(tmp_path)
     when asked: a tool that edits the policy it measured against has answered
     its own question.
     """
-    config = base_config()
-    sessions = load_sessions(DATASET)
+    base_config()
+    load_sessions(DATASET)
     out = tmp_path / "report.json"
     code = tune_main(
         [

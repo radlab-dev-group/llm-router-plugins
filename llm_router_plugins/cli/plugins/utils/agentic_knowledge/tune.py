@@ -207,7 +207,7 @@ def _holdout_names(
     a grid, and a point chosen by a coin cannot be reported as a measurement.
     """
     names = [str(session.get("id") or "") for session in sessions]
-    known = {name for name in names}
+    known = set(names)
     chosen = {str(name) for name in holdout_ids}
     unknown = sorted(chosen - known)
     if unknown:
@@ -722,7 +722,8 @@ def _bayesian_search(
 
     def evaluate(values: Sequence[float], index: int) -> _Point:
         by_name = {
-            dimension.name: value for dimension, value in zip(dimensions, values)
+            dimension.name: value
+            for dimension, value in zip(dimensions, values, strict=True)
         }
         factor = float(by_name.get("weight_factor", 1.0))
         point = measure(
@@ -767,7 +768,9 @@ def _same_point(left: Sequence[float], right: Sequence[float]) -> bool:
     """Whether two samples are the same point of the space."""
     if len(left) != len(right):
         return False
-    return all(abs(float(a) - float(b)) < 1e-9 for a, b in zip(left, right))
+    return all(
+        abs(float(a) - float(b)) < 1e-9 for a, b in zip(left, right, strict=True)
+    )
 
 
 def _factor_combos(
@@ -796,7 +799,7 @@ def _factor_combos(
     if shared:
         return [dict.fromkeys(categories, factor) for factor in factors]
     return [
-        dict(zip(categories, combo))
+        dict(zip(categories, combo, strict=True))
         for combo in itertools.product(factors, repeat=len(categories))
     ]
 
