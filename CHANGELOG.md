@@ -8,8 +8,7 @@ release tagged as `v<version>`.
 
 | Version | Changelog |
 | ------- | --------- |
-| 0.1.10 | **Added:** the read path asks a better question and answers it with less — keywords mined from the user's sentence, `path_scope_for` scoped by shared module instead of common prefix, `max_results` derived from the mode's source limits, and the debug query built from the line that names the failure; a contested top-5 is re-asked through the cross-encoder before the block is built (`rerank_when_contested`, off by default); the signature bonus is continuous (Jaccard of the failure tokens) and a superseded same-file recipe is damped; lockfile-only patches stop quoting themselves into recipes and a reverted change is mined as `reverted_paths`; `--bootstrap-git` seeds a scope from the fix commits of its own history; the attribution window spans 3 requests with a 0.85-per-turn discount and a verdict is checked against the change itself — `adopted` at ≥40% diff overlap, unattributed below 5%, `reverted` at −1.0; the ranker gains a `pairwise` (RankNet) objective beside `pointwise`, a cross-repository meta-prior for cold scopes (`meta_prior_enabled`, off by default), and a 22-feature candidate (interactions, loop level, `is_human_doc`, `patch_sim_prior`, `query_intent_align`, `error_class_match`) under `SNAPSHOT_SCHEMA` 2; the tune gains `--search bayesian` (seeded TPE on the multi-criteria objective) and `--write-policy`, which writes the chosen point as a reviewable `agentic_knowledge.tuned.json` proposal the layer never loads. **Changed:** snapshots of schema 1 are refused, not read under the wrong names. **Fixed:** the attribution window no longer drops an entry a no-verdict turn was not meant to judge; `_commit_patch` shows the patch in the repository it mines from; `LabelStore` logs a failed write instead of raising; the tune's `--search`/`--evaluations`/`--write-policy` flags exist. |
-| 0.1.9 | **Added:** the knowledge layer accepts a green compiler, linter, type-checker or shell run as a verified fix (`verification_type`), mines two new kinds (`task_solution`, `tool_recipe`), scores injected knowledge so a debunked recipe sinks and a proven one rises, warns before a known dead end, and retries a path-scoped search that came back empty. **Changed:** injected diffs keep their line structure in fenced ```diff blocks (quote ceiling 1800, truncation never opens a fence), the pre-compaction archive reads as a `Previous Conversation Milestones` timeline, the cross-encoder reranker (`rerank_results`) and adaptive model escalation ship enabled by default (`strong_recipe_score` `0.6`), `.plans` is excluded from the documentation scan. **Fixed:** stores archived compaction windows as complete documents to preserve full knowledge state during compaction. |
+| 0.1.9 | **Added:** the knowledge layer accepts a green compiler, linter, type-checker or shell run as a verified fix (`verification_type`), mines two new kinds (`task_solution`, `tool_recipe`), scores injected knowledge so a debunked recipe sinks and a proven one rises, warns before a known dead end, and retries a path-scoped search that came back empty. The read path asks a better question and answers it with less — keywords mined from the user's sentence, `path_scope_for` scoped by shared module instead of common prefix, `max_results` derived from the mode's source limits, and the debug query built from the line that names the failure; a contested top-5 is re-asked through the cross-encoder before the block is built (`rerank_when_contested`, off by default); the signature bonus is continuous (Jaccard of the failure tokens) and a superseded same-file recipe is damped; lockfile-only patches stop quoting themselves into recipes and a reverted change is mined as `reverted_paths`; `--bootstrap-git` seeds a scope from the fix commits of its own history; the attribution window spans 3 requests with a 0.85-per-turn discount and a verdict is checked against the change itself — `adopted` at ≥40% diff overlap, unattributed below 5%, `reverted` at −1.0; the ranker gains a `pairwise` (RankNet) objective beside `pointwise`, a cross-repository meta-prior for cold scopes (`meta_prior_enabled`, off by default), and a 22-feature candidate (interactions, loop level, `is_human_doc`, `patch_sim_prior`, `query_intent_align`, `error_class_match`) under `SNAPSHOT_SCHEMA` 2; the tune gains `--search bayesian` (seeded TPE on the multi-criteria objective) and `--write-policy`, which writes the chosen point as a reviewable `agentic_knowledge.tuned.json` proposal the layer never loads. **Changed:** injected diffs keep their line structure in fenced ```diff blocks (quote ceiling 1800, truncation never opens a fence), the pre-compaction archive reads as a `Previous Conversation Milestones` timeline, the cross-encoder reranker (`rerank_results`) and adaptive model escalation ship enabled by default (`strong_recipe_score` `0.6`), `.plans` is excluded from the documentation scan. Snapshots of schema 1 are refused, not read under the wrong names. **Fixed:** stores archived compaction windows as complete documents to preserve full knowledge state during compaction. The attribution window no longer drops an entry a no-verdict turn was not meant to judge; `_commit_patch` shows the patch in the repository it mines from; `LabelStore` logs a failed write instead of raising; the tune's `--search`/`--evaluations`/`--write-policy` flags exist. |
 | 0.1.8 | **Fixed:** NIP number detection in `NipRule` to support spaces and 3-2-2-3 grouping format (`118 193 42 72`, `118-19-34-272`); restricted `KrsRule` regex to plain 10-digit strings (`\d{10}`), preventing space-separated or malformed NIP numbers from being erroneously classified as KRS in the masking pipeline. **Added:** dedicated test suite in `tests/test_nip_rule.py` for NIP formatting, boundary conditions, markdown markers, and pipeline precedence over KRS. |
 | 0.1.7 | **Added:** exported all built-in rule classes (`KrsRule`, `RegonRule`, `PostalCodeRule`, `NrbRule`, `UrlRule`, `EuVatRule`, etc.) in `fast_masker.rules.__init__`. **Changed:** unified pseudonym formatting across all `FastMasker` rules via `_format_pseudo` helper in `BaseRule`, preventing duplicate outer brackets when custom bracketed formats (e.g. `[TAG_1]`, `{TAG}`) are passed from `anonymizer_fn`. **Fixed:** phone number boundary matching in `PhoneRule` (`(?<!\d)` / `(?!\d)`) allowing detection adjacent to punctuation, quotes, and brackets; expanded Polish phone prefix support (infolines `80x`, mobile `88`, landline area codes `12`-`95`) and support for parenthesized area/country codes in domestic and international rules; corrected EU VAT validation (`is_valid_eu_vat`) to enforce valid EU member state prefixes and structure (including Polish NIP checksum validation for `PL`), eliminating false-positive VAT/NIP matches on concatenated text (e.g. `waluty2026`). |
 | 0.1.6 | **Changed:** a hybrid search is read on the scale its scores were produced on — a fused (RRF) rank is remapped onto 0-1 inside the result set that produced it before a bonus or a threshold is applied to it, and a hit carries the name of the scale its score lives on (`score_scale`), so `strong_recipe_score` and `min_similarity` are no longer read against a number of another kind. The sources a mode reads are read in parallel under one shared budget instead of one after another, and the shipped `read.timeout_seconds` falls to 3.0. The injected annotation gains a `metrics` block: how many searches the read made and how many the budget could not start. **Fixed:** a scope that arrives padded or with non-ASCII letters is normalized, transliteration included, before it becomes a collection name; an edit made by the shell itself — a redirect, `tee`, `sed -i` — is evidence of changed code again in a CLI without a patch tool; the read cache is keyed by the policy the mode reads with, so switching to a mode that asks a different question no longer serves the previous mode's answer; a document is named for the day its event was created, so a re-index does not collide with the documents of another day; a documentation scan that was truncated holds its prune instead of retiring files it never saw; the escalation threshold is compared on the scale its score was produced on, so a cosine-tuned `strong_recipe_score` does not silently stop firing under `rerank_results` — where a squashed cross-encoder logit tops out below the threshold — and a recipe that matches the failure's own signature and carries its verification command now counts on identity (reason `strong_recipe_identity`) instead of being reported as no known fix, with the mismatch named by a warning at start. **Fixed:** the package declares the dependencies its modules import at module level — `pandas`, `requests` and `numpy` — a fresh install of a masker no longer fails on `import pandas`; a test now reads the setup.py metadata and fails the suite if a module reaches for a package no requirement or extra declares, so the gap is caught at the first commit instead of at the first clean install. **Added:** `git_review` reads the repository's documentation the way `review` does, and `review` is its alias; a repository without mined documents skips the mined search and is still answered from the archive and the documentation; the indexing worker reports `pending` and `oldest_age` in its heartbeat; the miner names, in its diagnostics, the turn it read as no failure and the failure nothing changed for; a shell command an operator edits is visible in the mined document that quotes it. |
@@ -24,9 +23,12 @@ release tagged as `v<version>`.
 | 0.0.2 | **Added:** PII masking plugin, dynamic pseudonym generation with de-anonymization in `FastMasker`, LangChain RAG plugin with CLI, `SojkaGuardPlugin`, lint/format/type/security configuration. **Changed:** `mask()` returns `(masked_text, mappings)`; `numpy` loaded only when LangChain RAG is enabled. |
 | 0.0.1 | **Added:** `fast_masker` plugin (IP, KRS, JWT, NRB, NIP, URL, SSN and other rules), packaging (`setup.py`) with the initial `.version`, License section in the README. |
 
-## [Unreleased]
+## 0.1.10
+
+## 0.1.9
 
 ### Added
+
 - **The miner quotes fairly, and says when it cuts.** The diff a document
   carries is spent file by file under a budget: an envelope is split into its
   per-file sections, source files are quoted before generated bookkeeping
@@ -170,7 +172,65 @@ release tagged as `v<version>`.
   scope that "learned nothing" can be read as "the corpus held no variation to learn
   from" rather than as a failure of the fit.
 
+- **A literal question is asked of the engine's text index alone.** When the tokens of a query
+  are mostly identifiers — an exception class, a dotted module path, a `::`-qualified name, an
+  underscored function — the request drops the vector leg: no embedding of the query, no round
+  trip to the vector store, and no cosine drifting to whatever the code merely resembles. The
+  share that decides is `read.fts_only_min_identifier_share` (`…_FTS_ONLY_MIN_IDENTIFIER_SHARE`,
+  default `0.5`; `0` keeps every search on both legs), and it counts only tokens that look like
+  code — the prose words of a question never count, so a query that merely *mentions* one
+  identifier among its words still asks both legs. The engine answers such a search on its own
+  scale, `score_scale: "fts"`: a `Postgres` text rank, which `escalation.strong_recipe_scores`
+  leaves unnamed and so measures against the fallback `strong_recipe_score`. The fast path asks
+  the engine that already supports it (`lexical_only` in the search options, added to the engine
+  beside this change) and says so in the read's own log line.
+- **The read path stops asking the engine a question a turn cannot have.** A turn
+  that named no file, met no failure and ran no command builds its query from its
+  own sentence alone, and below a dozen characters that sentence is an
+  acknowledgement, not a question; such a turn now makes no search at all instead
+  of three. A short turn that carries any of the three structured signals is still
+  asked, so the guard is about what a query is built from, not about how briefly
+  the operator wrote.
+- **An identical question, asked twice in one generation, reaches the engine once.**
+  `KnowledgeStore` keeps a short-lived, per-process memo of the answers it has
+  already given to a frozen `SearchRequest`, so a read that asks the same question
+  of the same collection more than once pays the transport only the first time.
+  Only a real answer is remembered — a down engine and a collection not indexed
+  yet are states that change, and both are asked again. A memo hit carries
+  `reason: "memo"`, and the scoreboard counts it as `memo_hits`, the saving read
+  against `searches_per_request`; the `llm-router-agentic-kb-stats` table gains a
+  `memo` column.
+- **`agentic_knowledge` measures itself, and says so on one line.** `KnowledgeMetrics` counts every read-path
+  request onto a per-scope, per-day Redis hash and derives the rates the knowledge layer is judged by:
+  `adoption_rate` (of the turns shown knowledge, how many went on to mine a verified fix),
+  `knowledge_help_rate` (the same verdict per document), `failure_turn_share` and `loop_turn_share` (meeting a
+  failure at all, and meeting it often enough to be stuck — the layer's own threshold decides which is which),
+  and `escalation_rate`. Written once per request after the payload is final, in one pipelined `HINCRBY`,
+  fire-and-forget: a Redis that cannot be written costs a metric and never a request. Without Redis the
+  counters still count, in process only. The new `llm-router-agentic-kb-stats` command reads them back as a
+  table or as JSON, for one repository or several, over a window of days; a rate with no measurement behind
+  it is `null`, never `0.0`, so a quiet day cannot be read as a bad one.
+- **The counterfactual replay scores retrieval, not just recall.** Each reading variant's report gains
+  `precision_at_3` and `mrr` against the document that eventually closed the failure, ranked where the search
+  returned it and at a document's first appearance. These are measured offline because a live request has no
+  ground truth — only the replay knows which document the agent went on to need.
+- **The knowledge the layer shows is scored by the engine, not only by one process.** The feedback the read
+  path settles — a turn that verified a fix credits the document it was shown, a turn that repeated the same
+  failure blames it — now increments a shared Redis hash and, once a policy interval has passed, is handed to
+  the engine's `update_knowledge_quality` endpoint as absolute totals: a name the engine does not accept stays
+  queued for the next attempt, and a verdict that outlives a restart is the deployment's verdict, not one
+  worker's. A document is paired with the collection it was retrieved from while the block is still in hand,
+  so the push asks the engine for the right one.
+- **A source chooses how its full-text keywords are combined.** The keywords of a turn are a disjunction of
+  candidate signals — an exception class, a file stem, an identifier — and the engine's default conjunction
+  asked the full-text leg to hold all of them in one chunk, which no recipe does: with fifteen keywords the
+  lexical half of a hybrid search retrieved nothing. A source may now say `keywords_match: "any"` or `"and"`,
+  the mode sets the default for its sources, and a bucket that mixes sources keeps the strictest, because one
+  request cannot hold two match modes at once. The shipped policy asks `any`, where the failure shapes the
+  query, so a stack trace retrieves the recipe mined from the same stack trace by literal token again.
+
 ### Changed
+
 - **Indexing stops masking by default; the scrubbing is an opt-in.** The worker ran
   every document through `FastMasker` and threw the mappings away, which is the right
   deal for a secret and the wrong one for a sentence: the IBAN anchor reads a
@@ -186,7 +246,35 @@ release tagged as `v<version>`.
   the reader filters on is never masked holds for free. A deployment that indexes
   documents it considers sensitive turns it on and pays for the damaged text.
 
+- **The snapshot schema is 2.** Snapshots carry the 22-feature order, and
+  `load_snapshot` refuses a snapshot of schema 1 instead of reading fifteen weights
+  under the first fifteen of twenty-two names: the order of the weights is the schema,
+  and a misread is worse than a refusal, because a refusal is served by the policy
+  until the model is republished and a misread is served by a model nobody can
+  explain. The learner republishes on the first pass after an upgrade.
+
+- **`agentic_knowledge` reads the escalation threshold on the scale the recipe was scored on.**
+  `escalation.strong_recipe_scores` states a bound per retrieval scale (`cosine`, `rrf`,
+  `reranker`, or `""` for a hit whose scale the engine did not state); `escalation.strong_recipe_score`
+  stays as the fallback for a scale the table leaves unnamed, so a deployment that set only the float
+  keeps exactly the behaviour it set. A row may be `null` — "decide by identity, not by score" — which
+  is what the shipped policy now says for `reranker`, replacing the special case that was hard-coded
+  there: a squashed cross-encoder logit is not a relevance, and one number read on three scales was
+  three silent rules. `EscalationPolicy.strong_recipe_reason` asks
+  `AgenticKnowledgeConfig.threshold_for_scale(hit.score_scale)` per hit, and the start-up check names
+  the label a bound came from instead of assuming one scale for the whole deployment.
+  Overridable as JSON with `LLM_ROUTER_KNOWLEDGE_AGENTIC_STRONG_RECIPE_SCORES`.
+- **A new recipe retires the older recipe of the same failure.** A recipe is keyed by the failure it
+  solves, not by the patch that solved it, so a second recipe for the same signature is a correction:
+  the first fix met a wall that is no longer there, and a reader who is shown it walks into the same
+  moved wall. The worker keeps the pairing in Redis under the failure's digest, and a recipe older than
+  `write.supersede_after_days` — one day by default, zero for off — is deactivated on the indexing of the
+  newer one: taken out of the search, not deleted, so the quality the verdicts put on the document
+  survives the retirement, and a reader who asks by name still finds it. A same-day refinement retires
+  nothing.
+
 ### Fixed
+
 - **The attribution window no longer loses a verdict a turn early.** `_settle_feedback`
   popped the whole window on every request, so a turn that neither proved nor
   disproved what the previous one showed dropped the previous entry before the next
@@ -412,90 +500,3 @@ release tagged as `v<version>`.
   typo, not a policy — and a clamp that does bite logs a warning naming the setting it clamped
   and the number it settled on.  What bounds a request remains `read.timeout_seconds`, the
   budget.
-
-### Added
-- **A literal question is asked of the engine's text index alone.** When the tokens of a query
-  are mostly identifiers — an exception class, a dotted module path, a `::`-qualified name, an
-  underscored function — the request drops the vector leg: no embedding of the query, no round
-  trip to the vector store, and no cosine drifting to whatever the code merely resembles. The
-  share that decides is `read.fts_only_min_identifier_share` (`…_FTS_ONLY_MIN_IDENTIFIER_SHARE`,
-  default `0.5`; `0` keeps every search on both legs), and it counts only tokens that look like
-  code — the prose words of a question never count, so a query that merely *mentions* one
-  identifier among its words still asks both legs. The engine answers such a search on its own
-  scale, `score_scale: "fts"`: a `Postgres` text rank, which `escalation.strong_recipe_scores`
-  leaves unnamed and so measures against the fallback `strong_recipe_score`. The fast path asks
-  the engine that already supports it (`lexical_only` in the search options, added to the engine
-  beside this change) and says so in the read's own log line.
-- **The read path stops asking the engine a question a turn cannot have.** A turn
-  that named no file, met no failure and ran no command builds its query from its
-  own sentence alone, and below a dozen characters that sentence is an
-  acknowledgement, not a question; such a turn now makes no search at all instead
-  of three. A short turn that carries any of the three structured signals is still
-  asked, so the guard is about what a query is built from, not about how briefly
-  the operator wrote.
-- **An identical question, asked twice in one generation, reaches the engine once.**
-  `KnowledgeStore` keeps a short-lived, per-process memo of the answers it has
-  already given to a frozen `SearchRequest`, so a read that asks the same question
-  of the same collection more than once pays the transport only the first time.
-  Only a real answer is remembered — a down engine and a collection not indexed
-  yet are states that change, and both are asked again. A memo hit carries
-  `reason: "memo"`, and the scoreboard counts it as `memo_hits`, the saving read
-  against `searches_per_request`; the `llm-router-agentic-kb-stats` table gains a
-  `memo` column.
-- **`agentic_knowledge` measures itself, and says so on one line.** `KnowledgeMetrics` counts every read-path
-  request onto a per-scope, per-day Redis hash and derives the rates the knowledge layer is judged by:
-  `adoption_rate` (of the turns shown knowledge, how many went on to mine a verified fix),
-  `knowledge_help_rate` (the same verdict per document), `failure_turn_share` and `loop_turn_share` (meeting a
-  failure at all, and meeting it often enough to be stuck — the layer's own threshold decides which is which),
-  and `escalation_rate`. Written once per request after the payload is final, in one pipelined `HINCRBY`,
-  fire-and-forget: a Redis that cannot be written costs a metric and never a request. Without Redis the
-  counters still count, in process only. The new `llm-router-agentic-kb-stats` command reads them back as a
-  table or as JSON, for one repository or several, over a window of days; a rate with no measurement behind
-  it is `null`, never `0.0`, so a quiet day cannot be read as a bad one.
-- **The counterfactual replay scores retrieval, not just recall.** Each reading variant's report gains
-  `precision_at_3` and `mrr` against the document that eventually closed the failure, ranked where the search
-  returned it and at a document's first appearance. These are measured offline because a live request has no
-  ground truth — only the replay knows which document the agent went on to need.
-- **The knowledge the layer shows is scored by the engine, not only by one process.** The feedback the read
-  path settles — a turn that verified a fix credits the document it was shown, a turn that repeated the same
-  failure blames it — now increments a shared Redis hash and, once a policy interval has passed, is handed to
-  the engine's `update_knowledge_quality` endpoint as absolute totals: a name the engine does not accept stays
-  queued for the next attempt, and a verdict that outlives a restart is the deployment's verdict, not one
-  worker's. A document is paired with the collection it was retrieved from while the block is still in hand,
-  so the push asks the engine for the right one.
-- **A source chooses how its full-text keywords are combined.** The keywords of a turn are a disjunction of
-  candidate signals — an exception class, a file stem, an identifier — and the engine's default conjunction
-  asked the full-text leg to hold all of them in one chunk, which no recipe does: with fifteen keywords the
-  lexical half of a hybrid search retrieved nothing. A source may now say `keywords_match: "any"` or `"and"`,
-  the mode sets the default for its sources, and a bucket that mixes sources keeps the strictest, because one
-  request cannot hold two match modes at once. The shipped policy asks `any`, where the failure shapes the
-  query, so a stack trace retrieves the recipe mined from the same stack trace by literal token again.
-
-### Changed
-- **The snapshot schema is 2.** Snapshots carry the 22-feature order, and
-  `load_snapshot` refuses a snapshot of schema 1 instead of reading fifteen weights
-  under the first fifteen of twenty-two names: the order of the weights is the schema,
-  and a misread is worse than a refusal, because a refusal is served by the policy
-  until the model is republished and a misread is served by a model nobody can
-  explain. The learner republishes on the first pass after an upgrade.
-
-- **`agentic_knowledge` reads the escalation threshold on the scale the recipe was scored on.**
-  `escalation.strong_recipe_scores` states a bound per retrieval scale (`cosine`, `rrf`,
-  `reranker`, or `""` for a hit whose scale the engine did not state); `escalation.strong_recipe_score`
-  stays as the fallback for a scale the table leaves unnamed, so a deployment that set only the float
-  keeps exactly the behaviour it set. A row may be `null` — "decide by identity, not by score" — which
-  is what the shipped policy now says for `reranker`, replacing the special case that was hard-coded
-  there: a squashed cross-encoder logit is not a relevance, and one number read on three scales was
-  three silent rules. `EscalationPolicy.strong_recipe_reason` asks
-  `AgenticKnowledgeConfig.threshold_for_scale(hit.score_scale)` per hit, and the start-up check names
-  the label a bound came from instead of assuming one scale for the whole deployment.
-  Overridable as JSON with `LLM_ROUTER_KNOWLEDGE_AGENTIC_STRONG_RECIPE_SCORES`.
-- **A new recipe retires the older recipe of the same failure.** A recipe is keyed by the failure it
-  solves, not by the patch that solved it, so a second recipe for the same signature is a correction:
-  the first fix met a wall that is no longer there, and a reader who is shown it walks into the same
-  moved wall. The worker keeps the pairing in Redis under the failure's digest, and a recipe older than
-  `write.supersede_after_days` — one day by default, zero for off — is deactivated on the indexing of the
-  newer one: taken out of the search, not deleted, so the quality the verdicts put on the document
-  survives the retirement, and a reader who asks by name still finds it. A same-day refinement retires
-  nothing.
-
