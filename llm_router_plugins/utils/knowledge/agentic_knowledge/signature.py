@@ -105,8 +105,9 @@ _ASSERTION_VALUE_RE = re.compile(
     r"(?P<num>\d+)(?![\w.])"
 )
 #: Stands in for one assertion payload while the number sweep runs.  No digit,
-#: no hex, no path, so nothing else in :func:`_normalize` touches it.
-_KEEP_TOKEN = "\x00\x01kept\x01\x00"
+#: no hex, no path, so nothing else in :func:`_normalize` touches it.  The name
+#: ends in TOKEN, which is the only reason bandit reads it as a credential.
+_KEEP_TOKEN = "\x00\x01kept\x01\x00"  # nosec B105
 
 #: Lines that make a report a failure.  Checked against the whole report, so
 #: a green run that merely mentions an ``error handler`` is not one.

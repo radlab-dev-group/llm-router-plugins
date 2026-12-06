@@ -77,7 +77,9 @@ class Learner:
         self._stream_key = self._learning.stream_key
         self._client = client
         self._logger = logger
-        self._rng = rng or random.Random()
+        # What this draws is which samples a pass reads, and it is a parameter
+        # so a run can be replayed from a seed; nothing here opens anything.
+        self._rng = rng or random.Random()  # nosec B311
         self._log = FeedbackLog(
             client=client,
             stream_key=self._stream_key,
@@ -723,7 +725,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         config=config,
         client=client,
         logger=logger,
-        rng=random.Random(args.seed),
+        # Seeded from --seed: the same stream under the same seed has to
+        # produce the same pass, which is the opposite of a CSPRNG's job.
+        rng=random.Random(args.seed),  # nosec B311
     )
     # Rollback and history are reads and one copy of a key; neither fits
     # anything, and neither should drain the stream it would then have to

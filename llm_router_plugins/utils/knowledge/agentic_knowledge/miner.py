@@ -1781,10 +1781,12 @@ def mine_commit_fixes(
     ]
     if since:
         command = command[:2] + ["--since", str(since)] + command[2:]
+    # A fixed argv list and no shell, and the program is the repository's own
+    # history: `git log` over the tree the layer bootstraps from.
     try:
-        import subprocess
+        import subprocess  # nosec B404
 
-        completed = subprocess.run(
+        completed = subprocess.run(  # nosec B603
             command,
             cwd=str(repo_root),
             capture_output=True,
@@ -1908,10 +1910,13 @@ def _commit_patch(commit_hash: str, path: str, repo_root: str = "") -> str:
     """The patch of one file in one commit; ``""`` when git will not show it."""
     if not commit_hash or not path:
         return ""
+    # The same fixed argv list, for one file's patch.  B607 is the bare `git`:
+    # resolved from PATH rather than by absolute path, which is what lets the
+    # miner run in whatever checkout the router happens to be in.
     try:
-        import subprocess
+        import subprocess  # nosec B404
 
-        completed = subprocess.run(
+        completed = subprocess.run(  # nosec B603 B607
             ["git", "show", "--format=", "-U3", commit_hash, "--", path],
             cwd=str(repo_root) or None,
             capture_output=True,

@@ -688,7 +688,9 @@ class DocReputation:
         """Bind the store and the prior; read nothing yet."""
         self._client = client
         self._config = config or LearningConfig()
-        self._rng = rng or random.Random()
+        # betavariate draws over a document's votes, and the generator is a
+        # parameter so a fit can be replayed.
+        self._rng = rng or random.Random()  # nosec B311
         self._time = time_fn
         self._logger = logger
         self._local: Dict[str, Tuple[float, float, float, float]] = {}
@@ -916,7 +918,9 @@ class ContextRanker:
         if precision:
             self.precision = [[float(v) for v in row] for row in precision]
         self._config = cfg
-        self._rng = rng or random.Random()
+        # The ranker explores with gauss perturbations of a score; neither is a
+        # secret, and the generator is a parameter.
+        self._rng = rng or random.Random()  # nosec B311
 
     # ------------------------------------------------------------------ api -
     def predict(self, features: CandidateFeatures) -> float:
@@ -1158,7 +1162,9 @@ def train_ranker(
     still costs the characters it reorders.
     """
     cfg = config or LearningConfig()
-    rng = rng or random.Random(0)
+    # Seeded at zero when the caller brings none, so a fit started without a
+    # seed is still the same fit twice.
+    rng = rng or random.Random(0)  # nosec B311
     ranker = ContextRanker(config=cfg, rng=rng)
     report = ranker.fit(
         samples,
@@ -1569,7 +1575,9 @@ def load_snapshot(
     if features and features != FEATURE_NAMES:
         return None
     ranker = ContextRanker.from_dict(data, config=cfg)
-    ranker._rng = rng or random.Random()  # noqa: SLF001 - same module
+    # Rebinding the ranker's generator: a snapshot read back from Redis carries
+    # the weights, not the draws that produced them.
+    ranker._rng = rng or random.Random()  # noqa: SLF001 - same module  # nosec B311
     return ModelSnapshot(
         scope=str(data.get("scope") or scope),
         model_id=str(data.get("model_id") or ""),
@@ -1602,7 +1610,10 @@ _RELEASE_SCRIPT = (
 )
 
 
-def acquire_pass_lock(
+# ``token`` is the lock's own token, ``uuid.uuid4().hex`` when the caller does
+# not bring one; bandit reads a parameter of that name carrying a default as a
+# password written in the source.
+def acquire_pass_lock(  # nosec B107
     client: Any,
     key_prefix: str = "agentic-kb",
     ttl_seconds: float = 14400.0,
@@ -1652,7 +1663,9 @@ def release_pass_lock(client: Any, key_prefix: str, token: str) -> bool:
     cannot — the latter leaves a window of one round trip and says so by
     returning whether the key was actually ours.
     """
-    if client is None or not token or token == "in-process":
+    # "in-process" is the sentinel for "there is no lock to release": the fit
+    # ran in this process, so no Redis key was ever taken.
+    if client is None or not token or token == "in-process":  # nosec B105
         return True
     key = _lock_key(key_prefix)
     try:
@@ -1696,7 +1709,8 @@ class SourceBandit:
         """Bind the store; read nothing."""
         self._client = client
         self._config = config or LearningConfig()
-        self._rng = rng or random.Random()
+        # The bandit's betavariate draws over a source's reputation.
+        self._rng = rng or random.Random()  # nosec B311
         self._local: Dict[str, Dict[str, float]] = {}
         self._lock = threading.Lock()
 
@@ -2124,7 +2138,8 @@ class LearningPolicy:
         """Build the readers; open no connection."""
         self._config = config or LearningConfig()
         self._client = client
-        self._rng = rng or random.Random()
+        # Handed down to the ranker and the bandit this policy builds.
+        self._rng = rng or random.Random()  # nosec B311
         self._time = time_fn
         self._logger = logger
         self._reputation = DocReputation(

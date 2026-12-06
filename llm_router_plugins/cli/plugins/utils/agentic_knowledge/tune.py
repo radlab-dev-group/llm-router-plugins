@@ -706,7 +706,10 @@ def _bayesian_search(
     report saying "the search found this" can be checked by anyone but the
     machine that found it.
     """
-    rng = random.Random(seed)
+    # The proposal order is drawn, not secret: the docstring above fixes it by
+    # seed so that a report can be checked by someone other than the machine
+    # that wrote it.
+    rng = random.Random(seed)  # nosec B311
     seen: List[Tuple[List[float], float]] = []
     points: List[_Point] = []
 

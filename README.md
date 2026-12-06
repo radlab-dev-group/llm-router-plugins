@@ -517,15 +517,18 @@ than a second, separately pinned copy of each tool.
 | `ruff check .`                                                 | pyflakes, pycodestyle, isort, bugbear, comprehensions and simplify, over the whole tree                                                                            |
 | `black .`                                                      | rewrites at 85 columns; `black --check .` is the gate                                                                                                              |
 | `pylint llm_router_plugins`                                    | scores the package; the gate is `fail-under = 9.5`, not a clean report                                                                                             |
-| `bandit -q -r llm_router_plugins -c pyproject.toml -ll`        | medium and above; `-c` is not optional, because bandit looks for its configuration under the paths it is given                                                     |
+| `bandit -q -r llm_router_plugins -c pyproject.toml`            | every severity bandit reports; `-c` is not optional, because bandit looks for its configuration under the paths it is given                                        |
 | `mypy llm_router_plugins`                                      | reports and gates on nothing yet — 403 errors across 77 of the 139 modules                                                                                         |
 | `python -m pytest tests/ -q`                                   | the suite; `[tool.pytest.ini_options]` puts the checkout on `pythonpath`, so no test bootstraps `sys.path`                                                        |
 
-pylint and bandit are the two that report a backlog by design and are held to a number instead of to silence: 9.53/10
-over 139 modules and 578 messages — 126 broad-exception-caught where a layer catches whatever a request can raise —
-and 23 LOW bandit findings. Both are green at their floor, so a red run means the floor moved and not that the code
-did. Pylint reads the tree under `py-version = "3.10"`, the floor `python_requires` declares, so the same tree does
-not score differently per CI cell.
+pylint reports a backlog by design and is held to a number instead of to silence: 9.53/10 over 139 modules and 578
+messages — 126 broad-exception-caught where a layer catches whatever a request can raise — so it is green at its
+floor and a red run means the floor moved and not that the code did. bandit gates at its default severity instead,
+and the 23 LOW findings `-ll` used to drop are annotated at the line each one describes, with the reason beside it:
+twelve sampler draws, three strings bandit guessed were credentials, and the miner's six `git` calls. What stays in
+`[tool.bandit]`'s `skips` is the other kind — five asserts and eleven `try`/`except` that passes or continues over an
+optional import — which is a statement about the layer and not about a line. Pylint reads the tree under `py-version
+= "3.10"`, the floor `python_requires` declares, so the same tree does not score differently per CI cell.
 
 ### 6.2 Two numbers on line length
 
@@ -537,7 +540,7 @@ one of them into a `# noqa`. `[tool.black]` writes 85; `[tool.ruff]` and `[tool.
 
 | Job           | Gate                                                                                                                                                                        |
 |---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `lint`        | ruff and black over the tree; pylint at `fail-under = 9.5`; bandit at medium and above; mypy reported                                                                      |
+| `lint`        | ruff and black over the tree; pylint at `fail-under = 9.5`; bandit at its default severity; mypy reported                                                                  |
 | `build`       | `python -m build`, `twine check --strict`, then `scripts/packaging/check_archive.py`                                                                                       |
 | `tests`       | the suite on 3.10, 3.12 and 3.14                                                                                                                                           |
 | `tests-redis` | the suite against a Redis service, for the eighteen integration tests that opt in with `CODEX_ROUTING_REDIS_URL` and skipped in every other cell                           |

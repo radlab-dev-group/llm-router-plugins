@@ -503,7 +503,9 @@ def _split_command(text: str, rules: CodexPhaseConfig) -> Optional[List[List[str
     pipelines: List[List[List[str]]] = [[]]
     stage: List[str] = []
     for token in tokens:
-        if token in _SEQUENCE_OPERATORS or token == "|":
+        # The loop variable is a token of the phase expression and "|" is its
+        # alternation operator, not a credential being compared.
+        if token in _SEQUENCE_OPERATORS or token == "|":  # nosec B105
             if stage:
                 pipelines[-1].append(stage)
                 stage = []

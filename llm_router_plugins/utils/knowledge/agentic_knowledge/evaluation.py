@@ -311,7 +311,9 @@ class _LearnedReplay:
             model_ttl_seconds=_LEARNED_SNAPSHOT_TTL_SECONDS,
         )
         self.client = _MemoryRedis()
-        self.rng = random.Random(_LEARNED_CONFIG_SEED)
+        # Seeded so the draws are part of the measurement rather than a source
+        # of drift between two runs of it.
+        self.rng = random.Random(_LEARNED_CONFIG_SEED)  # nosec B311
         # A counter, not the wall clock: a snapshot is cached for a TTL, and
         # the replay must see the snapshot it published between two turns,
         # which a clock that advances a second per turn guarantees without
@@ -332,7 +334,9 @@ class _LearnedReplay:
         self.reputation_policy = LearningPolicy(
             config=replace(self.config, explore_rate=0.0),
             client=_MemoryRedis(),
-            rng=random.Random(_LEARNED_CONFIG_SEED + 1),
+            # A second seed, so the reputation loop does not draw the same
+            # numbers as the loop it is compared against.
+            rng=random.Random(_LEARNED_CONFIG_SEED + 1),  # nosec B311
             time_fn=lambda: self._tick,
         )
         self.samples: List[FeedbackSample] = []
@@ -1041,7 +1045,9 @@ def _bootstrap_uplift(
             "sessions": len(sessions),
             "note": "a single session carries no interval",
         }
-    rng = random.Random(_LEARNED_CONFIG_SEED)
+    # The bootstrap resamples; a fixed seed makes the interval a report prints
+    # the interval a second run prints.
+    rng = random.Random(_LEARNED_CONFIG_SEED)  # nosec B311
     draws: List[float] = []
     for _ in range(_LEARNED_BOOTSTRAP):
         hits_read = applicable_read = 0

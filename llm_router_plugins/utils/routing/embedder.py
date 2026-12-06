@@ -26,7 +26,12 @@ is a ready-made dataclass for that contract, and the per-plugin config dataclass
 import functools
 import logging
 import os
-import pickle
+
+# The docstore beside the FAISS index is pickled by _persist and read back by
+# _load, and the file is the deployment's own: written beside the index it
+# belongs to, in a directory nothing outside the deployment writes.  The load
+# carries the same annotation where it happens.
+import pickle  # nosec B403
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
