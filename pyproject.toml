@@ -93,15 +93,40 @@ persistent = false
 max-line-length = 100
 
 # --------------------------------------------------------------------- typing --
-# `strict` is the target, not yet a gate: 403 errors stand across 77 of the 139
-# modules, so CI reports the count instead of failing on it.  The bulk are the
-# strict-only rules (untyped definitions and calls, generic parameters,
-# `warn_return_any`); the ~150 that survive a relaxed baseline are the arg-type,
-# union-attr and operator errors, which are the ones worth reading.
+# `strict` is on, and the gate is the whole tree.  Four of its eleven rules are
+# switched back off, each because it counts a property of the codebase rather
+# than a defect on a line: `disallow_any_generics` reports 96 bare `Dict`s in
+# code that has been writing `Dict[str, Any]` since 3.9,
+# `disallow_untyped_calls` and `disallow_untyped_defs` together report 115
+# signatures that are typed at the boundary and untyped in the middle, and
+# `warn_return_any` reports 39 returns of a value whose type is `Any` by
+# construction.  Switching a rule off is a smaller statement than the
+# `# type: ignore` comments it would otherwise need: it applies to the tree
+# once and says why in one place.  The rest stay on, so the errors that are
+# left - arg-type, union-attr, operator - are the ones worth reading, and
+# they are what the gate now guards.
+
 [tool.mypy]
 python_version = "3.12"
 ignore_missing_imports = false
 strict = true
+disallow_any_generics = false
+disallow_untyped_calls = false
+disallow_untyped_defs = false
+warn_return_any = false
+
+# Four imports of libraries that ship no `py.typed` marker and no stubs
+# package.  `ignore_missing_imports` stays false above on purpose - a missing
+# import anywhere else in the tree is a real finding - so the four are named
+# here, where the list of them is the record that they were checked.
+[[tool.mypy.overrides]]
+module = [
+    "pandas",
+    "torchvision",
+    "tqdm",
+    "llm_router_api.*",
+]
+ignore_missing_imports = true
 
 # ---------------------------------------------------------------------- tests --
 [tool.pytest.ini_options]
