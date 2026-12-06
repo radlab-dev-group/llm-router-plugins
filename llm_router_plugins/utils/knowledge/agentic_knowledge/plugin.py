@@ -290,7 +290,9 @@ class AgenticKnowledgePlugin(PluginInterface):
 
     # -------------------------------------------------------------- wiring -
     def _wire(
-        self, config: AgenticKnowledgeConfig, store: Optional[KnowledgeStore]
+        self,
+        config: AgenticKnowledgeConfig,
+        store: Optional[KnowledgeStore] = None,
     ) -> KnowledgeStore:
         """
         Build what the policy asks for, opening no connection.

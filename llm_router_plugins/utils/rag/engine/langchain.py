@@ -24,6 +24,12 @@ from llm_router_plugins.constants import MAIN_ENV_PREFIX
 
 USE_LANGCHAIN_RAG = False
 
+# The two settings a deployment has no default for come back `""` rather than
+# `None`.  `USE_LANGCHAIN_RAG` below is `all()` over the five, so the two are
+# falsy either way and nothing the guard decides moves; what moves is the type,
+# and a setting that is a `str` at every reader is not a `str` past one guard
+# that no reader can narrow, because the guard is in another module.
+#
 # The name of the FAISS collection to use (read from the environment).
 LANGCHAIN_RAG_COLLECTION = os.getenv(
     f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_COLLECTION", ""

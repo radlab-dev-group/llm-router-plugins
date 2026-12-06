@@ -124,7 +124,10 @@ def test_the_prefix_is_the_one_the_host_exports():
             },
             {
                 "LANGCHAIN_RAG_COLLECTION": "sample_collection",
-                "LANGCHAIN_RAG_EMBEDDER": None,
+                # `""` and not `None`: the embedder has no default, and the
+                # empty string is what makes the setting a `str` at every
+                # reader rather than a `str` past one guard in another module.
+                "LANGCHAIN_RAG_EMBEDDER": "",
                 "LANGCHAIN_RAG_DEVICE": "cpu",
                 "LANGCHAIN_RAG_CHUNK_SIZE": 400,
                 "LANGCHAIN_RAG_CHUNK_OVERLAP": 100,
