@@ -521,7 +521,7 @@ than a second, separately pinned copy of each tool.
 | `python -m pytest tests/ -q`                                   | the suite; `[tool.pytest.ini_options]` puts the checkout on `pythonpath`, so no test bootstraps `sys.path`                                                        |
 
 pylint and bandit are the two that report a backlog by design and are held to a number instead of to silence: 9.53/10
-over 100 modules and 580 messages — 113 broad-exception-caught where a layer catches whatever a request can raise —
+over 139 modules and 578 messages — 126 broad-exception-caught where a layer catches whatever a request can raise —
 and 23 LOW bandit findings. Both are green at their floor, so a red run means the floor moved and not that the code
 did. Pylint reads the tree under `py-version = "3.10"`, the floor `python_requires` declares, so the same tree does
 not score differently per CI cell.

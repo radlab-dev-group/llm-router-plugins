@@ -5,7 +5,7 @@ name: CI
 #   lint    The tools whose configuration lives in pyproject.toml, over the
 #           whole tree.  ruff and black gate outright.  pylint and bandit gate
 #           on a number rather than on a clean report, because both describe a
-#           backlog the package carries by design - 9.53/10 across 100 modules,
+#           backlog the package carries by design - 9.53/10 across 139 modules,
 #           23 LOW findings - and a gate that was red on the day it was written
 #           is a gate nobody reads.  mypy reports its count instead: strict is
 #           the target and not yet the gate.  ruff and black also run as
@@ -75,7 +75,7 @@ jobs:
         # now, so this is the command a developer runs and the config says what
         # it means.  The gate is the score, because --fail-under replaces
         # pylint's message exit code rather than adding to it
-        # (pylint/lint/run.py), and the report is 100 modules and 113
+        # (pylint/lint/run.py), and the report is 139 modules and 126
         # broad-exception-caught, so the exit code alone could only ever be the
         # message bitmask.
         run: pylint llm_router_plugins

@@ -66,7 +66,7 @@ skips = ["B101", "B110", "B112"]
 # wrote before: the two runs diff line for line.
 [tool.pylint.main]
 # The floor CI holds, and not 10 because the package carries a backlog pylint
-# reports by design: 9.53/10 across 100 modules, 113 broad-exception-caught
+# reports by design: 9.53/10 across 139 modules, 126 broad-exception-caught
 # where a layer catches whatever a request can raise, 53 too-few-public-methods
 # on rules that exist to hold one apply().  --fail-under replaces pylint's
 # message exit code rather than adding to it (pylint/lint/run.py), so reaching

@@ -6,7 +6,7 @@
 #                 asked about were not at 85 columns.  A formatter that only runs
 #                 in CI turns every drift into a red job and a re-push.
 #
-# pylint, bandit and mypy stay in CI.  pylint is four minutes over 100 modules,
+# pylint, bandit and mypy stay in CI.  pylint is four minutes over 139 modules,
 # bandit re-reads the tree it has just read, and mypy reports 403 errors across
 # 77 of the 139 modules without gating on them; none of those is something a hook
 # should be asked to notice on every commit.
