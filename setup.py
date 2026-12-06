@@ -81,15 +81,18 @@ setup(
             "redis>=5",
         ],
         # The test runner and the tools whose configuration lives in
-        # pyproject.toml.  Ranges rather than floors.  The bottom is the release
-        # the configuration was written and measured against; the top is the
-        # major above it, because every one of these has changed what a clean run
-        # means at a major boundary - and the lint job installs from this extra
-        # with no constraint of its own, so a major released the day after a
-        # commit would otherwise turn that job red on a commit that changed no
-        # Python.  build and twine stay open: they run a build rather than read a
-        # configuration, and a ceiling there only delays the setuptools the build
-        # fetches.
+        # pyproject.toml, plus the three that run something rather than read it.
+        # Ranges rather than floors.  The bottom is the release the configuration
+        # was written and measured against; the top is the major above it, because
+        # every one of these has changed what a clean run means at a major
+        # boundary - and the lint job installs from this extra with no constraint
+        # of its own, so a major released the day after a commit would otherwise
+        # turn that job red on a commit that changed no Python.  build and twine
+        # stay open: they run a build rather than read a configuration, and a
+        # ceiling there only delays the setuptools the build fetches.  pre-commit
+        # is ranged and not left open: it is the one tool here whose configuration
+        # is not in pyproject.toml, because pre-commit reads none, and a major of
+        # it could change what .pre-commit-config.yaml means.
         "dev": [
             "pytest>=7,<10",
             "black>=24,<27",
@@ -97,6 +100,7 @@ setup(
             "pylint>=3,<4",
             "bandit>=1.7,<2",
             "mypy>=1.8,<2",
+            "pre-commit>=4,<5",
             "build",
             "twine",
         ],
