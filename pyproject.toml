@@ -1,5 +1,11 @@
 [build-system]
-requires = ["setuptools>=61"]
+# 77 is the release that reads `license` as an SPDX expression and emits
+# License-Expression in its place; 61 is the release that made pyproject.toml
+# enough on its own, and it cannot do what setup.py now asks of it, so every
+# build ended on "License classifiers are deprecated".  The floor is a build-time
+# floor - an isolated build fetches it, so the setuptools installed alongside the
+# package is not the one that runs.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 # ---------------------------------------------------------------- formatting --
@@ -10,7 +16,12 @@ build-backend = "setuptools.build_meta"
 # 100 is what the linters accept.
 [tool.black]
 line-length = 85
-target-version = ["py310", "py311", "py312"]
+# The range python_requires and the classifiers declare.  The list is the set of
+# versions black may assume the code runs on, and 3.13 and 3.14 were missing from
+# it while the matrix already ran one of them; measured, `black --check` leaves
+# the same 200 files unchanged with and without them, so this costs nothing and
+# stops the file from being the one place that still says 3.12.
+target-version = ["py310", "py311", "py312", "py313", "py314"]
 include = '\.pyi?$'
 exclude = '''
 /(

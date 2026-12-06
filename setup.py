@@ -81,15 +81,22 @@ setup(
             "redis>=5",
         ],
         # The test runner and the tools whose configuration lives in
-        # pyproject.toml.  Pinned at the floor a config format needs, not at a
-        # release: these are development tools, and nothing imports them.
+        # pyproject.toml.  Ranges rather than floors.  The bottom is the release
+        # the configuration was written and measured against; the top is the
+        # major above it, because every one of these has changed what a clean run
+        # means at a major boundary - and the lint job installs from this extra
+        # with no constraint of its own, so a major released the day after a
+        # commit would otherwise turn that job red on a commit that changed no
+        # Python.  build and twine stay open: they run a build rather than read a
+        # configuration, and a ceiling there only delays the setuptools the build
+        # fetches.
         "dev": [
-            "pytest>=7",
-            "black>=24",
-            "ruff>=0.4",
-            "pylint>=3",
-            "bandit>=1.7",
-            "mypy>=1.8",
+            "pytest>=7,<10",
+            "black>=24,<27",
+            "ruff>=0.4,<1",
+            "pylint>=3,<4",
+            "bandit>=1.7,<2",
+            "mypy>=1.8,<2",
             "build",
             "twine",
         ],
@@ -110,12 +117,22 @@ setup(
             "llm_router_plugins.cli.plugins.utils.agentic_knowledge.tune:main",
         ],
     },
+    # `license` is the SPDX expression, which setuptools 77 turns into
+    # License-Expression metadata; the `License :: OSI Approved ::` classifier
+    # beside it is deprecated and was the last warning every build printed.
+    #
+    # The versions enumerate everything python_requires permits, and they are a
+    # support claim rather than a coverage claim.  The matrix runs 3.10, 3.12 and
+    # 3.14, so 3.11 and 3.13 are declared and never exercised; listing only what
+    # a cell tests would drop 3.11 the day a cell was removed while the package
+    # still ran on it.
     classifiers=[
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
-        "License :: OSI Approved :: Apache Software License",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
         "Operating System :: OS Independent",
     ],
 )
