@@ -487,3 +487,68 @@ the retrieved text and appends it to the user’s last message, prefixed with:
 If the context below will help answer the above question, use it.
 Context separated with double enter
 ```
+
+---
+
+## 6. Development
+
+Every tool that judges the tree is configured in `pyproject.toml` — `[tool.black]`, `[tool.ruff]`, `[tool.bandit]`,
+`[tool.pylint]`, `[tool.mypy]` and `[tool.pytest.ini_options]` — and CI runs all of them. So the setup is one
+install:
+
+```shell script
+git clone https://github.com/radlab-dev-group/llm-router-plugins.git
+cd llm-router-plugins
+python -m pip install -e ".[dev]"
+pre-commit install
+```
+
+`dev` carries the test runner, the five tools CI gates on, `pre-commit`, and the two that build and publish. The lint
+job installs the same extra — `pip install -e ".[dev,agentic-knowledge,ml]"` — so what runs locally and what runs in CI
+is one install and not two. `pre-commit install` writes `.git/hooks/pre-commit`, which runs `ruff check --fix` and
+`black` over the staged files; the hooks are `repo: local`, so they are the binaries this install put on `PATH` rather
+than a second, separately pinned copy of each tool.
+
+### 6.1 The commands
+
+| Command                                                        | What it does                                                                                                                                                          |
+|----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `ruff check .`                                                 | pyflakes, pycodestyle, isort, bugbear, comprehensions and simplify, over the whole tree                                                                            |
+| `black .`                                                      | rewrites at 85 columns; `black --check .` is the gate                                                                                                              |
+| `pylint llm_router_plugins`                                    | scores the package; the gate is `fail-under = 9.5`, not a clean report                                                                                             |
+| `bandit -q -r llm_router_plugins -c pyproject.toml -ll`        | medium and above; `-c` is not optional, because bandit looks for its configuration under the paths it is given                                                     |
+| `mypy llm_router_plugins`                                      | reports and gates on nothing yet — 403 errors across 77 of the 139 modules                                                                                         |
+| `python -m pytest tests/ -q`                                   | the suite; `[tool.pytest.ini_options]` puts the checkout on `pythonpath`, so no test bootstraps `sys.path`                                                        |
+
+pylint and bandit are the two that report a backlog by design and are held to a number instead of to silence: 9.53/10
+over 100 modules and 580 messages — 113 broad-exception-caught where a layer catches whatever a request can raise —
+and 23 LOW bandit findings. Both are green at their floor, so a red run means the floor moved and not that the code
+did. Pylint reads the tree under `py-version = "3.10"`, the floor `python_requires` declares, so the same tree does
+not score differently per CI cell.
+
+### 6.2 Two numbers on line length
+
+Black writes at **85** columns and the linters read a **100**-column ceiling. Two numbers because the jobs differ:
+black can split everything it wraps, while a linter that reported a long docstring, comment or URL would turn every
+one of them into a `# noqa`. `[tool.black]` writes 85; `[tool.ruff]` and `[tool.pylint]` both read 100.
+
+### 6.3 What CI gates on
+
+| Job           | Gate                                                                                                                                                                        |
+|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `lint`        | ruff and black over the tree; pylint at `fail-under = 9.5`; bandit at medium and above; mypy reported                                                                      |
+| `build`       | `python -m build`, `twine check --strict`, then `scripts/packaging/check_archive.py`                                                                                       |
+| `tests`       | the suite on 3.10, 3.12 and 3.14                                                                                                                                           |
+| `tests-redis` | the suite against a Redis service, for the eighteen integration tests that opt in with `CODEX_ROUTING_REDIS_URL` and skipped in every other cell                           |
+
+`twine check` reads the metadata and never the file list, so the archive checker reads the file list back out: the
+five resource JSONs the package loads its shipped configuration from, and the `.version` file `setup.py` reads for its
+version. A distribution can lose either without a test noticing, because `test_package_dependencies` walks the checkout
+and not the archive.
+
+### 6.4 The extras
+
+`pip install ".[dev]"` is the development install. The runtime extras are `[ml]` and `[ml-gpu]` (FAISS and
+sentence-transformers — pick one FAISS build, not both), `[rag]` (langchain and Pillow), `[memory]` (redis) and
+`[agentic-knowledge]` (sse-lib and redis). `requirements-extra.txt` lists the same packages for a manual install and
+says which of the two FAISS builds to pick.
