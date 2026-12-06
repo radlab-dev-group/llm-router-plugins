@@ -7,9 +7,9 @@
 #                 in CI turns every drift into a red job and a re-push.
 #
 # pylint, bandit and mypy stay in CI.  pylint is four minutes over 139 modules,
-# bandit re-reads the tree it has just read, and mypy reports 403 errors across
-# 77 of the 139 modules without gating on them; none of those is something a hook
-# should be asked to notice on every commit.
+# bandit re-reads the tree it has just read, and mypy is three and a half
+# minutes over the same 139 - clean now, and still not something to ask of every
+# commit.
 #
 # repo: local, and not the ruff-pre-commit and black-pre-commit-mirror
 # repositories.  Each of those builds its own environment from a pinned rev, so

@@ -3,17 +3,17 @@ name: CI
 # Four jobs, and what each one is for.
 #
 #   lint    The tools whose configuration lives in pyproject.toml, over the
-#           whole tree.  ruff, black and bandit gate outright.  pylint gates on
-#           a number rather than on a clean report, because it describes a
-#           backlog the package carries by design (9.53/10 across 139 modules)
-#           and a gate that was red on the day it was written is a gate nobody
-#           reads.  bandit joined the outright gate by moving its 23 LOW
-#           findings to the lines they describe.  mypy reports its count
-#           instead: strict is the target and not yet the gate.  ruff and black
-#           also run as pre-commit hooks over the staged files, so a
-#           contributor who installed the extra meets the two that gate
-#           outright before the push; the three that follow are too slow or too
-#           noisy to ask that of a commit.
+#           whole tree, and all four gate outright.  bandit joined by moving its
+#           23 LOW findings to the lines they describe, and mypy joined by
+#           clearing the 403 errors a clean strict config reported across 77 of
+#           the 139 modules.  pylint gates on a number rather than on a clean
+#           report, because it describes a backlog the package carries by design
+#           (9.53/10 across 139 modules) and a gate that was red on the day it
+#           was written is a gate nobody reads.  ruff and black also run as
+#           pre-commit hooks over the staged files, so a contributor who
+#           installed the extra meets the two that gate outright before the
+#           push; the three that follow are too slow or too noisy to ask that of
+#           a commit.
 #   build   `python -m build` and `twine check --strict`, then the two things
 #           neither of them can see: the resource JSONs MANIFEST.in asks for and
 #           the .version file setup.py reads for its version.
@@ -94,11 +94,13 @@ jobs:
         # which is a statement about the layer and not about a line.
         run: bandit -q -r llm_router_plugins -c pyproject.toml
 
-      - name: mypy (the count is reported, not the gate)
-        # 403 errors across 77 of the 139 modules, so the run reports the count
-        # and stays out of the way; `continue-on-error` comes off when the
-        # number is worth failing on.
-        continue-on-error: true
+      - name: mypy
+        # [tool.mypy] keeps `strict = true` and switches off four of its rules,
+        # each with the count it accounted for written beside it.  The tree was
+        # 403 errors on a clean strict config and 77 of the 139 modules carried
+        # some of them; it is zero now, so the run gates rather than reports and
+        # `continue-on-error` is off.  Three and a half minutes over 139
+        # modules, which is also why it is not a pre-commit hook.
         run: mypy llm_router_plugins
 
   build:
