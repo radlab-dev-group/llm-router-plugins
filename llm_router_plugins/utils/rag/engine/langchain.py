@@ -20,38 +20,34 @@ from typing import List, Tuple
 
 from tqdm import tqdm
 
-from llm_router_plugins.constants import _DontChangeMe
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
 
 USE_LANGCHAIN_RAG = False
 
 # The name of the FAISS collection to use (read from the environment).
 LANGCHAIN_RAG_COLLECTION = os.getenv(
-    f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_COLLECTION", None
+    f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_COLLECTION", None
 )
 
 # Path or Hugging Face hub identifier of the embedding model.
-LANGCHAIN_RAG_EMBEDDER = os.getenv(
-    f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_EMBEDDER", None
-)
+LANGCHAIN_RAG_EMBEDDER = os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_EMBEDDER", None)
 
 # Torch device for the model (e.g., "cpu" or "cuda:0").
-LANGCHAIN_RAG_DEVICE = os.getenv(
-    f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_DEVICE", "cpu"
-)
+LANGCHAIN_RAG_DEVICE = os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_DEVICE", "cpu")
 
 # Number of tokens per chunk (default: 400).
 LANGCHAIN_RAG_CHUNK_SIZE = int(
-    os.getenv(f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_CHUNK_SIZE", "400")
+    os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_CHUNK_SIZE", "400")
 )
 
 # Number of tokens each chunk overlaps with the previous one (default: 100).
 LANGCHAIN_RAG_CHUNK_OVERLAP = int(
-    os.getenv(f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_CHUNK_OVERLAP", "100")
+    os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_CHUNK_OVERLAP", "100")
 )
 
 # Store the FAISS index under the given directory
 LANGCHAIN_RAG_PERSIST_DIR = os.getenv(
-    f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_PERSIST_DIR", None
+    f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_PERSIST_DIR", None
 )
 
 if all(

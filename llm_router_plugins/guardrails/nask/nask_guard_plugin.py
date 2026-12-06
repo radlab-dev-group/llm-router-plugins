@@ -41,14 +41,14 @@ import logging
 import os
 from typing import Optional
 
-from llm_router_plugins.constants import _DontChangeMe
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
 from llm_router_plugins.guardrails.guardrails_base import GuardrailsBase
 
 # =============================================================================
 # Host with router service where NASK-PIB/HerBERT-PL-Guard model is served
 # Read model License before using this model **MODEL LICENSE** CC BY-NC-SA 4.0
 GUARDRAIL_NASK_GUARD_HOST = str(
-    os.environ.get(f"{_DontChangeMe.MAIN_ENV_PREFIX}GUARDRAIL_NASK_GUARD_HOST", "")
+    os.environ.get(f"{MAIN_ENV_PREFIX}GUARDRAIL_NASK_GUARD_HOST", "")
 )
 
 
