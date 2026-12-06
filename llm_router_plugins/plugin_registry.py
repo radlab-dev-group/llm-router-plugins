@@ -37,7 +37,7 @@ the base class does not reach for it.
 """
 
 import logging
-from typing import Any, ClassVar, Dict, List, Mapping, Optional
+from typing import Any, ClassVar, Dict, List, Mapping, Optional, Type
 
 
 class PluginRegistry:
@@ -163,7 +163,7 @@ class PluginPipeline:
     and a pipeline is asked for its payload on every request.
     """
 
-    _registry: ClassVar[type] = PluginRegistry
+    _registry: ClassVar[Type[PluginRegistry]] = PluginRegistry
 
     def __init__(self, plugin_names: List[str], logger: logging.Logger):
         """

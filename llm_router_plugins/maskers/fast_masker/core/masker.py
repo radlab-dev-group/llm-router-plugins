@@ -14,7 +14,7 @@ by supplying a custom list to the constructor.
 
 import datetime
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
@@ -195,10 +195,10 @@ class FastMasker(MaskerPayloadTraveler):
         None
         """
         self.rules = rules or self._get_rules()
-        self.mapping = {}  # original -> pseudo
-        self.reverse_mapping = {}  # pseudo -> original
+        self.mapping: Dict[str, str] = {}  # original -> pseudo
+        self.reverse_mapping: Dict[str, str] = {}  # pseudo -> original
 
-    def _get_pseudo(self, value: str, tag_type: str = None) -> str:
+    def _get_pseudo(self, value: str, tag_type: Optional[str] = None) -> str:
         """
         Generate or return a pseudonym for *value*.
 
@@ -274,7 +274,7 @@ class FastMasker(MaskerPayloadTraveler):
             return text, {}
 
         result = text
-        all_mappings = []
+        all_mappings: List[Dict[str, Any]] = []
         # List of rules to apply
         for rule in self.rules:
             # We want to avoid masking already masked parts in a larger text.
@@ -285,10 +285,10 @@ class FastMasker(MaskerPayloadTraveler):
             [result, mappings] = rule.apply(result, anonymizer_fn=self._get_pseudo)
             all_mappings.extend(mappings)
 
-        mappings = {}
-        for m in all_mappings:
-            mappings[m["replacement"]] = m["original"]
-        return result, mappings
+        inverse: Dict[str, str] = {}
+        for entry in all_mappings:
+            inverse[entry["replacement"]] = entry["original"]
+        return result, inverse
 
     def _mask_text(self, text: str) -> Tuple[str, Dict]:
         """
@@ -332,7 +332,7 @@ class FastMasker(MaskerPayloadTraveler):
             )
         return pd.DataFrame(data)
 
-    def save_mapping(self, path: str):
+    def save_mapping(self, path: str) -> None:
         """
         Save the current mapping to an Excel file at *path*.
 
@@ -385,7 +385,7 @@ class FastDeanonymizer(MaskerPayloadTraveler):
         self.reverse_map = {}
         self.pattern = None
 
-    def load_mapping(self, path: str):
+    def load_mapping(self, path: str) -> bool:
         """
         Load a pseudonym → original mapping from an Excel file.
 
@@ -440,7 +440,7 @@ class FastDeanonymizer(MaskerPayloadTraveler):
             return text
         return self.pattern.sub(lambda m: self.reverse_map[m.group(0)], text)
 
-    def _mask_text(self, text: str) -> str:
+    def _mask_text(self, text: str) -> Tuple[str, Dict]:
         """
         Implements the :class:`MaskerPayloadTraveler` interface by calling
         :meth:`deanonymize`.
@@ -452,11 +452,12 @@ class FastDeanonymizer(MaskerPayloadTraveler):
 
         Returns
         -------
-        str
-            The de‑anonymized text.
+        Tuple[str, Dict]
+            The de‑anonymized text and an empty mapping, which is the
+            shape the base class hands on to :meth:`mask_payload`.
 
         Raises
         ------
         None
         """
-        return self.deanonymize(text)
+        return self.deanonymize(text), {}

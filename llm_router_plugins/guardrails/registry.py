@@ -8,6 +8,8 @@ It mirrors the structure used for maskers:
   plugin objects for the current runtime session.
 """
 
+from typing import Any, Dict, Optional
+
 from llm_router_plugins.guardrails.nask.nask_guard_plugin import (
     GUARDRAIL_NASK_GUARD_HOST,
     NASKGuardPlugin,
@@ -23,10 +25,10 @@ MAIN_GUARDRAILS_REGISTRY = {
     SojkaGuardPlugin.name: SojkaGuardPlugin,
 }
 
-GUARDRAILS_HOSTS_DEFINITION = {
+GUARDRAILS_HOSTS_DEFINITION: Dict[str, Optional[str]] = {
     NASKGuardPlugin.name: GUARDRAIL_NASK_GUARD_HOST,
     SojkaGuardPlugin.name: GUARDRAIL_SOJKA_GUARD_HOST,
 }
 
 # Runtime session cache – filled by the registrator.
-GUARDRAILS_REGISTRY_SESSION = {}
+GUARDRAILS_REGISTRY_SESSION: Dict[str, Any] = {}

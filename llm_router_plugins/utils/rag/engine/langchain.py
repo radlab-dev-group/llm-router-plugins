@@ -16,7 +16,7 @@ python -m \
 
 import os
 import re
-from typing import List, Tuple
+from typing import Any, Dict, List, Tuple
 
 from tqdm import tqdm
 
@@ -26,11 +26,11 @@ USE_LANGCHAIN_RAG = False
 
 # The name of the FAISS collection to use (read from the environment).
 LANGCHAIN_RAG_COLLECTION = os.getenv(
-    f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_COLLECTION", None
+    f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_COLLECTION", ""
 )
 
 # Path or Hugging Face hub identifier of the embedding model.
-LANGCHAIN_RAG_EMBEDDER = os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_EMBEDDER", None)
+LANGCHAIN_RAG_EMBEDDER = os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_EMBEDDER", "")
 
 # Torch device for the model (e.g., "cpu" or "cuda:0").
 LANGCHAIN_RAG_DEVICE = os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_DEVICE", "cpu")
@@ -69,7 +69,7 @@ if USE_LANGCHAIN_RAG:
     from langchain.embeddings.base import Embeddings
     from langchain_community.docstore.in_memory import InMemoryDocstore
     from langchain_community.vectorstores import FAISS
-    from langchain_community.vectorstores.faiss import DistanceStrategy
+    from langchain_community.vectorstores.utils import DistanceStrategy
     from langchain_core.documents import Document
     from transformers import AutoModel, AutoTokenizer
 
@@ -91,7 +91,7 @@ if USE_LANGCHAIN_RAG:
         tokenizer/model you already have.
         """
 
-        def __init__(self, tokenizer, model, device: str):
+        def __init__(self, tokenizer: Any, model: Any, device: str):
             self.tokenizer = tokenizer
             self.model = model
             self.device = device
@@ -325,9 +325,12 @@ class LangChainRAG:
         meta: List[dict]
             Metadata containing original text index and chunk index.
         """
-        chunks, meta = [], []
+        chunks: List[str] = []
+        meta: List[Dict[str, Any]] = []
         for doc_id, txt in enumerate(texts):
-            token_ids = self.tokenizer.encode(txt, add_special_tokens=False)
+            token_ids: List[int] = self.tokenizer.encode(
+                txt, add_special_tokens=False
+            )
 
             # slide a window over token ids
             for start in range(
@@ -337,10 +340,12 @@ class LangChainRAG:
                 window_ids = token_ids[start:end]
                 if not window_ids:
                     continue
-                chunk = self.tokenizer.decode(
+                decoded = self.tokenizer.decode(
                     window_ids, clean_up_tokenization_spaces=True
                 )
-                chunks.append(chunk)
+                # `decode` is declared to answer a batch with a list of
+                # strings; one window went in, so one string comes back.
+                chunks.append(decoded if isinstance(decoded, str) else decoded[0])
                 meta.append({"doc_id": doc_id, "chunk_id": len(meta)})
         return chunks, meta
 

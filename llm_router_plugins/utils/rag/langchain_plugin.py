@@ -107,7 +107,10 @@ class LangchainRAGPlugin(PluginInterface):
             text_as_query = str(payload)
 
         if not text_as_query:
-            self._logger.error(f"Cannot find field with user text using {self.name}")
+            if self._logger is not None:
+                self._logger.error(
+                    f"Cannot find field with user text using {self.name}"
+                )
             return payload
 
         parts: list[str] = []
