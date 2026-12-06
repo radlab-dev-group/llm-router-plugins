@@ -42,9 +42,12 @@ from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E4
 from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     plugin as codex_plugin,
 )
+from llm_router_plugins.utils.routing.constants import (  # noqa: E402
+    AGENTIC_CODEX_ROUTING_PREFIX,
+)
 
 #: Environment switch for the embedding layer of the plugin.
-SEMANTIC_ENV = "LLM_ROUTER_ROUTING_SEMANTIC_AGENTIC_CODEX_SEMANTIC_ENABLED"
+SEMANTIC_ENV = f"{AGENTIC_CODEX_ROUTING_PREFIX}SEMANTIC_ENABLED"
 
 
 def digest(payload):

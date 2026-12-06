@@ -58,6 +58,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, ClassVar, Dict, Mapping, Optional, Tuple
 
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
 from llm_router_plugins.utils.config_primitives import (
     boolean,
     fraction,
@@ -133,8 +134,9 @@ DEFAULT_DOC_EXCLUDED_DIRS: Tuple[str, ...] = (
     "site",
 )
 
-#: Prefix of every environment variable this plugin reads.
-AGENTIC_KNOWLEDGE_ENV_PREFIX = "LLM_ROUTER_KNOWLEDGE_AGENTIC_"
+#: Prefix of every environment variable this plugin reads.  Composed from the
+#: root prefix, so that the layer's own name is the only part it states.
+AGENTIC_KNOWLEDGE_ENV_PREFIX = f"{MAIN_ENV_PREFIX}KNOWLEDGE_AGENTIC_"
 
 #: Empty means "ask the client library", which resolves its own default
 #: (``api``, or ``SSE_API_PREFIX``) — see :meth:`KnowledgeStore._ensure_client`.

@@ -14,14 +14,23 @@ Run with:
     pytest tests/test_constants.py -v
 """
 
+import ast
 import contextlib
 import importlib
 import os
-from typing import Any, Dict, Iterator, Optional
+import pathlib
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import pytest
 
 from llm_router_plugins.constants import MAIN_ENV_PREFIX
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+#: The trees whose source the last test reads.  The package and the scripts
+#: that drive it: both compose the prefix now, and a script that spelled it
+#: out would keep working while the package moved.
+SCAN_ROOTS = (ROOT / "llm_router_plugins", ROOT / "scripts")
 
 
 def _env(name: str) -> str:
@@ -132,3 +141,53 @@ def test_a_layer_reads_its_settings_through_the_prefix(
     snapshot = _read(module_name, variables)
     for attribute, value in expected.items():
         assert snapshot[attribute] == value
+
+
+def _spelled_out_prefixes() -> List[Tuple[str, str]]:
+    """Every assignment of a literal ``LLM_ROUTER_…`` string, as path and name.
+
+    Read from the source rather than from the imported values: asking a module
+    what its prefix *is* cannot tell a composed value from a spelled-out one,
+    and the composition is the point.  Only plain string constants count — an
+    f-string is already a composition, however it is written.
+    """
+    found = []
+    for root in SCAN_ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    continue
+                value = node.value
+                if not isinstance(value, ast.Constant):
+                    continue
+                if not isinstance(value.value, str):
+                    continue
+                if not value.value.startswith(MAIN_ENV_PREFIX):
+                    continue
+                targets = (
+                    node.targets if isinstance(node, ast.Assign) else [node.target]
+                )
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        found.append((path.relative_to(ROOT).as_posix(), target.id))
+    return sorted(found)
+
+
+def test_the_prefix_is_spelled_out_in_one_place():
+    """The root prefix is written once, and every layer above it composes it.
+
+    The value is a contract with the host, so a layer that restated it would go
+    on reading variables nothing exports the day the host renamed it — with no
+    error, because every read carries a default.  Composing it is what makes
+    the prefix move once instead of eleven times, and this is the only test
+    that says so: the ones above pin the value and the composition, neither of
+    which notices a layer that went back to spelling it.
+
+    Measured before the change this test was written against: eight modules
+    assigned the literal, of which seven were a prefix or a variable name the
+    root already implied.  ``llm_router_plugins/constants.py`` is the one left.
+    """
+    assert _spelled_out_prefixes() == [
+        ("llm_router_plugins/constants.py", "MAIN_ENV_PREFIX")
+    ]

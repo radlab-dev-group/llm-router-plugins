@@ -67,6 +67,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
 from llm_router_plugins.utils.config_primitives import parse_boolean
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     KnowledgeEvent,
@@ -122,6 +123,14 @@ HEARTBEAT_SECONDS = 300
 #: engine's error body names the collection and the constraint that failed,
 #: which is actionable; a page of HTML from a proxy in front of it is not.
 _ERROR_DETAIL_CHARS = 200
+
+#: The two switches the router's own run script exports, read here so that an
+#: operator who turns debug on for the router gets a debug worker.  They carry
+#: the root prefix rather than this layer's: they are set for the router, and
+#: the worker is only a guest of them.  Each is also the reason the startup
+#: line names when one of them decided the level.
+_IN_DEBUG_ENV = f"{MAIN_ENV_PREFIX}IN_DEBUG"
+_LOG_LEVEL_ENV = f"{MAIN_ENV_PREFIX}LOG_LEVEL"
 
 #: How long an entry may sit unacknowledged before this worker claims it back
 #: for another attempt, in milliseconds.  Without a reclaim pass a message that
@@ -1609,12 +1618,12 @@ def _log_level(explicit: Optional[str]) -> Tuple[int, str]:
         (
             (
                 "DEBUG"
-                if parse_boolean(os.environ.get("LLM_ROUTER_IN_DEBUG")) is True
+                if parse_boolean(os.environ.get(_IN_DEBUG_ENV)) is True
                 else None
             ),
-            "LLM_ROUTER_IN_DEBUG",
+            _IN_DEBUG_ENV,
         ),
-        (os.environ.get("LLM_ROUTER_LOG_LEVEL"), "LLM_ROUTER_LOG_LEVEL"),
+        (os.environ.get(_LOG_LEVEL_ENV), _LOG_LEVEL_ENV),
     ):
         name = str(value or "").strip().upper()
         if not name:

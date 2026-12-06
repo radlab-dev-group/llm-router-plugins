@@ -33,6 +33,9 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     AgentAdapter,
     AgentTurn,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+    AGENTIC_KNOWLEDGE_ENV_PREFIX,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.scope import (
     RepositoryScope,
     ScopeResolver,
@@ -66,7 +69,7 @@ _INJECTION_OPEN = f"<{KNOWLEDGE_MARKER}>"
 _INJECTION_CLOSE = f"</{KNOWLEDGE_MARKER}>"
 
 #: Env var pointing at an alternative Codex routing config for phase rules.
-PHASE_CONFIG_ENV = "LLM_ROUTER_KNOWLEDGE_AGENTIC_CODEX_PHASE_CONFIG"
+PHASE_CONFIG_ENV = f"{AGENTIC_KNOWLEDGE_ENV_PREFIX}CODEX_PHASE_CONFIG"
 
 _TURN_METADATA_KEY = "x-codex-turn-metadata"
 _CODEX_METADATA_KEYS = (

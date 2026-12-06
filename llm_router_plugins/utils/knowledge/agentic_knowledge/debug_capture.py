@@ -29,6 +29,10 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+    AGENTIC_KNOWLEDGE_ENV_PREFIX,
+)
+
 __all__ = [
     "DUMP_DIR_ENV",
     "DUMP_MAX_ENV",
@@ -37,8 +41,8 @@ __all__ = [
     "main",
 ]
 
-DUMP_DIR_ENV = "LLM_ROUTER_KNOWLEDGE_AGENTIC_DEBUG_DUMP_DIR"
-DUMP_MAX_ENV = "LLM_ROUTER_KNOWLEDGE_AGENTIC_DEBUG_DUMP_MAX"
+DUMP_DIR_ENV = f"{AGENTIC_KNOWLEDGE_ENV_PREFIX}DEBUG_DUMP_DIR"
+DUMP_MAX_ENV = f"{AGENTIC_KNOWLEDGE_ENV_PREFIX}DEBUG_DUMP_MAX"
 
 #: Default number of capture files kept per directory.
 _DEFAULT_MAX_FILES = 50
