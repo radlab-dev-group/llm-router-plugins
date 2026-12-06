@@ -374,7 +374,7 @@ def _env_float(prefix: str, name: str, default: float) -> float:
     return number(raw, f"{prefix}{name}")
 
 
-def _resolve(raw: Dict[str, Any], key: str, env_name: str, default):
+def _resolve(raw: Dict[str, Any], key: str, env_name: str, default: Any) -> Any:
     """
     Apply the ENV → explicit JSON → default order of a non-secret setting.
 
@@ -475,7 +475,7 @@ def memory_config_from_raw(raw: Any, prefix: str) -> CodexMemoryConfig:
     if unknown:
         raise ValueError(f"Unknown settings.memory fields: {sorted(unknown)}")
 
-    def pick(key: str, env_name: str, default):
+    def pick(key: str, env_name: str, default: Any) -> Any:
         return _resolve(data, key, f"{prefix}{env_name}", default)
 
     enabled = boolean(
@@ -1090,26 +1090,31 @@ class InMemoryRoutingStateStore(RoutingStateStore):
                 return MemoryStatus("conflict", f"version {current}")
             if stored is None and expected_version != 0:
                 return MemoryStatus("conflict", "record disappeared")
-            preserve = stored is not None and all(
-                getattr(stored[0], name) == getattr(state, name)
-                for name in (
-                    "generation",
-                    "mode",
-                    "kind",
-                    "reason",
-                    "event_id",
-                    "fingerprint",
-                    "action_token",
-                    "reset",
+            keep = (
+                stored
+                if stored is not None
+                and all(
+                    getattr(stored[0], name) == getattr(state, name)
+                    for name in (
+                        "generation",
+                        "mode",
+                        "kind",
+                        "reason",
+                        "event_id",
+                        "fingerprint",
+                        "action_token",
+                        "reset",
+                    )
                 )
+                else None
             )
             now = self._clock()
             self._records[key] = (
                 _limit_state(state, self._config).set_version(
                     current + 1,
-                    stored[0].updated_at if preserve else now,
+                    keep[0].updated_at if keep is not None else now,
                 ),
-                stored[1] if preserve else now + self._config.ttl_seconds,
+                keep[1] if keep is not None else now + self._config.ttl_seconds,
             )
             self._prune()
             return MemoryStatus("written")
@@ -1736,7 +1741,7 @@ def resolve_memory(
         )
     same = previous is not None and previous.generation == generation
     base = previous if same else None
-    unique = {}
+    unique: Dict[str, Any] = {}
     for item in getattr(request, "activity", ()):
         unique.setdefault(_event_token(item), item)
     tokens = tuple(unique)
@@ -2247,13 +2252,16 @@ def remember_decision(
             return _result("conflict", resolved.status.detail or "causal history")
         record = resolved.state
         if not reliable:
+            # The test above answered "skipped" for a record that was
+            # missing, so this one is there — unless a caller reached this
+            # branch of its own, and then nothing has been retired yet.
+            retired = (
+                stored.retired_generations + (stored.generation,) if stored else ()
+            )
             record = SessionRoutingState(
                 generation=generation,
                 reset=True,
-                retired_generations=_bounded(
-                    stored.retired_generations + (stored.generation,),
-                    config.max_events,
-                ),
+                retired_generations=_bounded(retired, config.max_events),
                 context_id=_context_id(request),
             )
         if record is None:

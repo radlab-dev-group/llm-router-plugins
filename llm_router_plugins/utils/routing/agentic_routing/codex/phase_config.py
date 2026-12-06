@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from typing import Optional, Pattern, Tuple
+from typing import Optional, Pattern, Set, Tuple
 
 #: Phase fields a configuration may omit.  Each has a safe default that keeps
 #: the behaviour of the version that predates it, so an older config file keeps
@@ -253,7 +253,7 @@ class CodexPhaseConfig:
             signal_ttl=cls._ttl(data.get("signal_ttl", None)),
         )
         if mode_names is not None:
-            references = set()
+            references: Set[str] = set()
             if "announcements" in raw:
                 references.update(name for name, _ in result.announcements)
             if "commands" in raw:

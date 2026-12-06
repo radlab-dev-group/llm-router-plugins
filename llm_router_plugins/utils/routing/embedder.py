@@ -51,7 +51,7 @@ def _import_faiss() -> Any:
     Any
         The faiss module object.
     """
-    import faiss  # type: ignore[import-untyped]
+    import faiss
 
     return faiss
 
@@ -184,7 +184,7 @@ class EmbeddingRouter:
         if self._initialized:
             return
 
-        self._load_model()
+        model = self._load_model()
 
         if self._persist_dir and self._load_index():
             if self._logger:
@@ -196,7 +196,7 @@ class EmbeddingRouter:
             self._initialized = True
             return
 
-        self._build_index()
+        self._build_index(model)
         self._save_index()
         self._initialized = True
 
@@ -361,7 +361,7 @@ class EmbeddingRouter:
             norm = float(np.linalg.norm(embedding))
             if norm > 0:
                 embedding = embedding / norm
-            return embedding.reshape(1, -1)  # type: ignore[no-any-return]
+            return embedding.reshape(1, -1)
 
         ids = tokenizer.encode(text, return_tensors="pt")[0].tolist()
         if len(ids) <= max_seq:
@@ -400,15 +400,16 @@ class EmbeddingRouter:
         norm = float(np.linalg.norm(mean_vector))
         if norm > 0:
             mean_vector = mean_vector / norm
-        return mean_vector.reshape(1, -1)  # type: ignore[no-any-return]
+        return mean_vector.reshape(1, -1)
 
-    def _load_model(self) -> None:
+    def _load_model(self) -> "SentenceTransformer":
         """
         Load the SentenceTransformer embedding model.
 
         Returns
         -------
-        None
+        SentenceTransformer
+            The model that was loaded, for the index built from it.
 
         Raises
         ------
@@ -425,8 +426,9 @@ class EmbeddingRouter:
         )
         if self._logger:
             self._logger.info("Embedding model loaded successfully.")
+        return self._model
 
-    def _build_index(self) -> None:
+    def _build_index(self, model: "SentenceTransformer") -> None:
         """
         Encode all target chunks and build the FAISS index.
 
@@ -441,7 +443,7 @@ class EmbeddingRouter:
         RuntimeError
             If FAISS fails to create the index.
         """
-        tokenizer = getattr(self._model, "tokenizer", None)  # type: ignore[union-attr]
+        tokenizer = getattr(model, "tokenizer", None)
         chunk_size = self._config.chunk_size
         overlap = self._config.chunk_overlap
         total_chunks = 0
@@ -459,7 +461,7 @@ class EmbeddingRouter:
             if not chunks:
                 continue
 
-            embeddings = self._model.encode(
+            embeddings = model.encode(
                 chunks,
                 show_progress_bar=False,
                 convert_to_numpy=True,
@@ -507,10 +509,13 @@ class EmbeddingRouter:
         pickle.UnpicklingError
             If the docstore pickle file is corrupted.
         """
-        index_path = os.path.join(self._persist_dir, "index.faiss")
-        docstore_path = os.path.join(self._persist_dir, "docstore.pkl")
+        persist_dir = self._persist_dir
+        if not persist_dir:
+            return False
+        index_path = os.path.join(persist_dir, "index.faiss")
+        docstore_path = os.path.join(persist_dir, "docstore.pkl")
         if not (
-            os.path.isdir(self._persist_dir)
+            os.path.isdir(persist_dir)
             and os.path.isfile(index_path)
             and os.path.isfile(docstore_path)
         ):
@@ -675,7 +680,7 @@ class EmbeddingRouter:
             return [text]
 
         stride = max(chunk_size - overlap, 1)
-        chunks: List[str] = []
+        chunks = []
         start = 0
         while start < len(tokens):
             end = min(start + chunk_size, len(tokens))
