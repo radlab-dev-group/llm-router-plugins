@@ -178,7 +178,13 @@ class SimpleSemanticRoutingPlugin(PluginInterface):
         cfg = self._config
 
         # --- complexity thresholds ---
-        thresh_str = os.getenv(f"{SEMANTIC_ROUTING_PREFIX}COMPLEXITY_THRESHOLDS", "")
+        # Named once here and reused in the two warnings below: they used to
+        # spell it out, and spelled out it had already lost the SEMANTIC_
+        # segment the reader builds its name from, so an operator who set the
+        # malformed value the warning named was told to look at a variable
+        # nothing reads.
+        thresholds_env = f"{SEMANTIC_ROUTING_PREFIX}COMPLEXITY_THRESHOLDS"
+        thresh_str = os.getenv(thresholds_env, "")
         if thresh_str:
             parts = thresh_str.split("|")
             if len(parts) == 2:
@@ -190,15 +196,13 @@ class SimpleSemanticRoutingPlugin(PluginInterface):
                 except ValueError:
                     if self._logger:
                         self._logger.warning(
-                            "Malformed LLM_ROUTER_ROUTING_COMPLEXITY_THRESHOLDS, "
-                            "using defaults"
+                            f"Malformed {thresholds_env}, using defaults"
                         )
                     self._complexity_thresholds = list(cfg.complexity_thresholds)
             else:
                 if self._logger:
                     self._logger.warning(
-                        "LLM_ROUTER_ROUTING_COMPLEXITY_THRESHOLDS must have 2 values, "
-                        "using defaults"
+                        f"{thresholds_env} must have 2 values, using defaults"
                     )
                 self._complexity_thresholds = list(cfg.complexity_thresholds)
         else:

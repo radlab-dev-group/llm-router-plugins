@@ -291,22 +291,22 @@ All configuration lives in [
 
 ### 1.5 Environment Variable Overrides
 
-All environment variables are prefixed with `LLM_ROUTER_ROUTING_`.
+All environment variables are prefixed with `LLM_ROUTER_ROUTING_SEMANTIC_`.
 
-| Variable                                   | Format                               | Description                                     |
-|--------------------------------------------|--------------------------------------|-------------------------------------------------|
-| `LLM_ROUTER_ROUTING_MODELS`                | `model-a\|model-b\|model-c`          | Comma-separated model pool (pipe-delimited)     |
-| `LLM_ROUTER_ROUTING_COMPLEXITY_THRESHOLDS` | `simple_threshold\|medium_threshold` | Token count thresholds (e.g. `10\|50`)          |
-| `LLM_ROUTER_ROUTING_DEFAULT_MODEL`         | `model-name`                         | Fallback model when no text content is found    |
-| `LLM_ROUTER_ROUTING_INTENT_<CATEGORY>`     | `kw1\|kw2:5\|phrase:3`               | Override intent keywords/phrases for a category |
+| Variable                                            | Format                                 | Description                                       |
+|-----------------------------------------------------|----------------------------------------|---------------------------------------------------|
+| `LLM_ROUTER_ROUTING_SEMANTIC_MODELS`                | `model-a\|model-b\|model-c`            | Comma-separated model pool (pipe-delimited)       |
+| `LLM_ROUTER_ROUTING_SEMANTIC_COMPLEXITY_THRESHOLDS` | `simple_threshold\|medium_threshold`   | Token count thresholds (e.g. `10\|50`)            |
+| `LLM_ROUTER_ROUTING_SEMANTIC_DEFAULT_MODEL`         | `model-name`                           | Fallback model when no text content is found      |
+| `LLM_ROUTER_ROUTING_SEMANTIC_INTENT_<CATEGORY>`     | `kw1\|kw2:5\|phrase:3`                 | Override intent keywords/phrases for a category   |
 
 **Example:**
 
 ```bash
-export LLM_ROUTER_ROUTING_MODELS="tiny-model\|medium-model\|large-model"
-export LLM_ROUTER_ROUTING_COMPLEXITY_THRESHOLDS="10\|50"
-export LLM_ROUTER_ROUTING_INTENT_CODE="code\|debug\|implement"
-export LLM_ROUTER_ROUTING_DEFAULT_MODEL="fallback-model"
+export LLM_ROUTER_ROUTING_SEMANTIC_MODELS="tiny-model\|medium-model\|large-model"
+export LLM_ROUTER_ROUTING_SEMANTIC_COMPLEXITY_THRESHOLDS="10\|50"
+export LLM_ROUTER_ROUTING_SEMANTIC_INTENT_CODE="code\|debug\|implement"
+export LLM_ROUTER_ROUTING_SEMANTIC_DEFAULT_MODEL="fallback-model"
 ```
 
 ### 1.6 Usage Examples
@@ -449,7 +449,7 @@ To add a new intent category:
 2. **Or override via environment variable:**
 
 ```bash
-export LLM_ROUTER_ROUTING_INTENT_MY_INTENT="keyword1\|keyword2:5\|phrase:4"
+export LLM_ROUTER_ROUTING_SEMANTIC_INTENT_MY_INTENT="keyword1\|keyword2:5\|phrase:4"
 ```
 
 ### 1.12 Running Tests

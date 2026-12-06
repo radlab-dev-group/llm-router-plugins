@@ -167,8 +167,9 @@ the decision lives in the log:
 
 Configuration ships in
 [simple_semantic.json](llm_router_plugins/resources/routing/simple_semantic.json). Overrides:
-`LLM_ROUTER_ROUTING_COMPLEXITY_THRESHOLDS` (`simple|medium`), `LLM_ROUTER_ROUTING_MODELS` (the pool),
-`LLM_ROUTER_ROUTING_DEFAULT_MODEL` and `LLM_ROUTER_ROUTING_INTENT_<name>` — that last one **replaces** an intent and
+`LLM_ROUTER_ROUTING_SEMANTIC_COMPLEXITY_THRESHOLDS` (`simple|medium`),
+`LLM_ROUTER_ROUTING_SEMANTIC_MODELS` (the pool), `LLM_ROUTER_ROUTING_SEMANTIC_DEFAULT_MODEL` and
+`LLM_ROUTER_ROUTING_SEMANTIC_INTENT_<name>` — that last one **replaces** an intent and
 clears its patterns and weights, and there is no `..._CONFIG` variable for this plugin.
 
 **Full documentation** — stage-by-stage mechanics, measured intent × complexity → model matrices for two- and
