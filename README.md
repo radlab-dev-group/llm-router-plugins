@@ -31,6 +31,10 @@ automatically by the endpoint logic in `endpoint_i.py`.
 4. The final payload – now stripped of PII – proceeds to the rest of the request flow (guardrails, model dispatch,
    etc.).
 
+**Plugin guides** — what each of the two is configured with and when to reach for it:
+[fast_masker](docs/plugin-fast_masker.md), the local rule-based one, and [pii_masker](docs/plugin-pii_masker.md), the
+one that posts to a service.
+
 ---
 
 ## 2. Guardrails
@@ -58,6 +62,9 @@ automatically by the endpoint logic in `endpoint_i.py`.
 3. The pipeline iterates over each guardrail plugin; each `apply` returns `(is_safe, message)`.
 4. The first plugin that reports `is_safe=False` short‑circuits the pipeline and the request is rejected with a 400/500
    error payload.
+
+**Plugin guides** — [nask_guard](docs/plugin-nask_guard.md) and [sojka_guard](docs/plugin-sojka_guard.md): what each
+posts, what it reads back and what the response carries.
 
 ---
 
@@ -176,6 +183,9 @@ clears its patterns and weights, and there is no `..._CONFIG` variable for this 
 three-model pools, configuration reference, tuning, gotchas and a runnable verification snippet:
 [Simple Semantic Routing README](llm_router_plugins/utils/routing/simple_semantic/README.md).
 
+**Plugin guide** — [simple_semantic_routing](docs/plugin-simple_semantic_routing.md): the intent patterns and
+complexity thresholds as they are configured, and when the heuristic is the wrong router.
+
 ### 2.7.2 Bi-Encoder Semantic Routing (Model Selection)
 
 The **Bi-Encoder routing plugin** (`semantic_biencoder_routing`, `utils/routing/semantic_biencoder/`) also answers
@@ -198,6 +208,9 @@ while unrelated or nonsense text still scores ≈0.35–0.37, so `0.5`–`0.6` i
 **Full documentation** — startup and query mechanics, measured similarities per target, configuration reference, failure
 modes, tuning, gotchas (persisted-index staleness included) and a verification recipe:
 [Bi-Encoder Routing README](llm_router_plugins/utils/routing/semantic_biencoder/README.md).
+
+**Plugin guide** — [semantic_biencoder_routing](docs/plugin-semantic_biencoder_routing.md): the index as it is
+configured, `similarity_threshold` and `top_k`, and what a score below the threshold means.
 
 ### 2.7.3 Codex CLI routing (`auto_codex`)
 
@@ -234,6 +247,9 @@ validation fails at startup.
 **Full documentation** — the cascade and scoring model, installation, loading the plugin into the router, model
 selection and its pitfalls, tuning, a verification recipe and a troubleshooting table — lives in the
 [Codex CLI Routing README](llm_router_plugins/utils/routing/agentic_routing/codex/README.md).
+
+**Plugin guide** — [agentic_routing_codex](docs/plugin-agentic_routing_codex.md), the operator's version of the same:
+the class and work mode a request is read as, and the `routing` block that comes back.
 
 **Calibration and evaluation guides** live in the same `llm_router_plugins/utils/routing/agentic_routing/codex/`
 directory: [Polski — CODEX_EVAL_HOWTO_PL.md](llm_router_plugins/utils/routing/agentic_routing/codex/CODEX_EVAL_HOWTO_PL.md)
@@ -274,6 +290,9 @@ names, an embedded or bare wildcard, one exact name claimed twice) raises at sta
 **Full documentation** — the normalization and match layers, installation, router and CLI wiring, tier configuration,
 linting, gotchas, a verification recipe and a troubleshooting table — lives in the
 [Claude Code Model Swap README](llm_router_plugins/utils/routing/agentic_routing/claude_code/README.md).
+
+**Plugin guide** — [agentic_routing_claude_code](docs/plugin-agentic_routing_claude_code.md): the tiers, the model IDs
+each one answers, and why a model no tier claims comes back untouched.
 
 ### 2.7.5 Agentic knowledge layer (`agentic_knowledge`)
 
@@ -344,6 +363,9 @@ Claude Code is served in a basic, read-only form: scope, latest user text, injec
 knowledge-or-escalate, configuration and environment tables, the worker, privacy and retention,
 stateless mode, offline evaluation and limitations — lives in the [Agentic knowledge layer
 README](llm_router_plugins/utils/knowledge/agentic_knowledge/README.md).
+
+**Operator guides** — [English](docs/knowledge-base.en.md) and [Polski](docs/knowledge-base.pl.md): how a collection is
+named, what a read costs, how documentation is classified, and what to do when a search comes back empty.
 
 ---
 
@@ -489,6 +511,9 @@ If the context below will help answer the above question, use it.
 Context separated with double enter
 ```
 
+**Plugin guide** — [langchain_rag](docs/plugin-langchain_rag.md): the indexing, the CLI, and the environment variables
+the collection and the embedder come from.
+
 ---
 
 ## 6. Development
@@ -559,3 +584,35 @@ and not the archive.
 sentence-transformers — pick one FAISS build, not both), `[rag]` (langchain and Pillow), `[memory]` (redis) and
 `[agentic-knowledge]` (sse-lib and redis). `requirements-extra.txt` lists the same packages for a manual install and
 says which of the two FAISS builds to pick.
+
+---
+
+## 7. The documents under `docs/`
+
+Twelve files under `docs/`, written for whoever operates the router rather than for whoever reads its code. They are
+not shipped — `MANIFEST.in` asks for the resource JSONs and `.version`, and `find_packages` excludes `docs` — and until
+this section none of them was linked from anywhere in this file.
+
+The directory name is a decision the knowledge layer already reads. `docs_ingestor.classify_document` decides a
+document's type from its path and nothing else, a top-level `docs/` — like `doc/`, `wiki/`, `documentation/`, `guides/`
+and `book/` — makes it a `guide`, and `guide` is one of the `doc_types` all six work modes read. `note`, the fallback
+for a path nothing recognises, is in two. So a document that moves out of `docs/` stops being retrieved by four of the
+six, which is where the fix plan below came from: it moved into the directory to be read rather than filed.
+
+Two conventions in the names. `plugin-<name>.md` is one file per plugin, and the nine `plugin-*` rows below are all the
+plugins the router ships. `<stem>.pl.md` and `<stem>.en.md` are one document in two languages, and only the
+knowledge-base guide is written twice.
+
+| Document                                                                                                    | What it is                                                                                                                                           |
+|-------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`plugin-fast_masker.md`](docs/plugin-fast_masker.md)                                                       | what it masks, the rule behind each of them, and how the mappings restore a value                                                                    |
+| [`plugin-pii_masker.md`](docs/plugin-pii_masker.md)                                                         | the endpoint it calls, what it writes back into the payload, and when the local masker is the better one                                             |
+| [`plugin-nask_guard.md`](docs/plugin-nask_guard.md)                                                         | the host it posts to and the safety verdict it annotates onto the response                                                                           |
+| [`plugin-sojka_guard.md`](docs/plugin-sojka_guard.md)                                                       | the per-chunk `label`, `safe` and `score` it returns, and the overall flag beside them                                                               |
+| [`plugin-simple_semantic_routing.md`](docs/plugin-simple_semantic_routing.md)                               | the intent patterns and complexity thresholds it matches, and the pool each one maps to                                                              |
+| [`plugin-semantic_biencoder_routing.md`](docs/plugin-semantic_biencoder_routing.md)                         | the index it builds and reloads, `similarity_threshold` and `top_k`, and what a low score means                                                      |
+| [`plugin-agentic_routing_codex.md`](docs/plugin-agentic_routing_codex.md)                                   | the class and work mode a request is read as, and the `routing` block that comes back                                                                |
+| [`plugin-agentic_routing_claude_code.md`](docs/plugin-agentic_routing_claude_code.md)                       | the tiers, the model IDs each one answers, and the fail-open behaviour when none does                                                                |
+| [`plugin-langchain_rag.md`](docs/plugin-langchain_rag.md)                                                   | the indexing, the CLI, and the environment variables the collection and the embedder come from                                                       |
+| [`knowledge-base.en.md`](docs/knowledge-base.en.md) and [`knowledge-base.pl.md`](docs/knowledge-base.pl.md) | the knowledge layer's operator guide, in both languages: how a collection is named, what a read costs, and what to do when a search comes back empty |
+| [`kb-fix-plan.pl.md`](docs/kb-fix-plan.pl.md)                                                               | the plan the knowledge layer was reviewed against, with what each item of it cost                                                                    |
