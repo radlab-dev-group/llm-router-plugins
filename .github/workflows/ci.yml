@@ -66,13 +66,15 @@ jobs:
         run: black --check .
 
       - name: pylint (the score is the gate)
-        # --fail-under does not add to pylint's exit code, it replaces it:
-        # pylint/lint/run.py exits 0 whenever the score reaches the floor,
-        # whatever was printed above it.  That is what makes it usable here,
-        # because the report is 100 modules and 113 broad-exception-caught and
-        # the exit code alone can only ever be the message bitmask.  The floor
-        # sits in .pylintrc, beside the number it is measured against.
-        run: pylint llm_router_plugins --persistent=no
+        # No flags on the command: the floor, the interpreter version the score
+        # is read against and the stats-file switch are all in [tool.pylint]
+        # now, so this is the command a developer runs and the config says what
+        # it means.  The gate is the score, because --fail-under replaces
+        # pylint's message exit code rather than adding to it
+        # (pylint/lint/run.py), and the report is 100 modules and 113
+        # broad-exception-caught, so the exit code alone could only ever be the
+        # message bitmask.
+        run: pylint llm_router_plugins
 
       - name: bandit (medium and above)
         # -c pyproject.toml is not optional: bandit looks for its configuration

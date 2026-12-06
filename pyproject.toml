@@ -46,6 +46,41 @@ select = ["E", "F", "W", "I", "B", "C4", "SIM"]
 [tool.bandit]
 skips = ["B101", "B110", "B112"]
 
+# -------------------------------------------------------------------- pylint --
+# The `.pylintrc` this replaces was a verbatim `pylint --generate-rcfile` dump:
+# 639 lines, 122 options across 18 sections, and of those 122 the only one that
+# differed from the generated default was `fail-under` — which the project had
+# not set either.  What follows is therefore not a transcription but the three
+# things the project decides, and the report pylint writes is the report it
+# wrote before: the two runs diff line for line.
+[tool.pylint.main]
+# The floor CI holds, and not 10 because the package carries a backlog pylint
+# reports by design: 9.53/10 across 100 modules, 113 broad-exception-caught
+# where a layer catches whatever a request can raise, 53 too-few-public-methods
+# on rules that exist to hold one apply().  --fail-under replaces pylint's
+# message exit code rather than adding to it (pylint/lint/run.py), so reaching
+# the floor exits 0 with the report printed above it — which is what makes the
+# flag usable at all, since the exit code alone could only ever be the bitmask.
+fail-under = 9.5
+# The floor `python_requires` declares, not the interpreter the lint job
+# happens to run on.  Pylint infers this from sys.version_info, so the same tree
+# analysed under 3.12 would be held to 3.12's rules and the report would differ
+# per cell for a reason no one reading it can see.
+py-version = "3.10"
+# The score line grows a "(previous run: 9.53/10, -0.00)" clause whenever a
+# stats file from an earlier run sits in $PYLINTHOME (~/.cache/pylint by
+# default), so the printed score depends on what ran on this machine before.
+# This stops the write that adds to that cache; the read is unconditional
+# (pylint/lint/pylinter.py calls load_results either way), so a file already
+# there still prints and only deleting it clears the clause.
+persistent = false
+
+[tool.pylint.format]
+# The linters' ceiling, the same number ruff reads.  Black writes at 85 because
+# it can split everything it wraps; a linter that reported a long docstring,
+# comment or URL would turn every one of them into a `noqa`.
+max-line-length = 100
+
 # --------------------------------------------------------------------- typing --
 # `strict` is the target, not yet a gate: 403 errors stand across 77 of the 139
 # modules, so CI reports the count instead of failing on it.  The bulk are the
