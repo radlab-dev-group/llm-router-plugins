@@ -207,7 +207,7 @@ class KnowledgeIndexWorker:
         self._last_retention = 0.0
         self._last_reclaim = 0.0
         self._group_ready = False
-        self._masker = None
+        self._masker: Any = None
         self._scopes: set = set()
         #: Collections this process has seen the engine confirm.  A name is
         #: dropped from it whenever an indexing call into that collection
@@ -697,8 +697,8 @@ class KnowledgeIndexWorker:
         """
         client = self._sse_client()
         texts = []
-        files = {}
-        file_metadata = {}
+        files: Dict[str, bytes] = {}
+        file_metadata: Dict[str, Dict[str, Any]] = {}
         for document in documents:
             if document["category"] != KIND_DOC:
                 texts.append(document)

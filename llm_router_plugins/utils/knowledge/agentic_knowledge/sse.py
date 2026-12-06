@@ -370,7 +370,9 @@ class KnowledgeStore:
         self._unavailable_reason = (
             "" if (client is not None or self._host) else ("no host configured")
         )
-        self._memo: "OrderedDict[SearchRequest, SearchResult]" = OrderedDict()
+        self._memo: "OrderedDict[SearchRequest, Tuple[SearchResult, float]]" = (
+            OrderedDict()
+        )
         self._memo_lock = threading.Lock()
 
     @property

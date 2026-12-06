@@ -235,7 +235,7 @@ _DOCS_SUFFIX = "docs"
 
 def is_collection_of(
     name: str, prefix: str, layout: str = COLLECTION_LAYOUT_SPLIT
-) -> bool:
+) -> Optional[str]:
     """
     Whether a collection *name* belongs to this plugin under *prefix*.
 
@@ -1130,11 +1130,11 @@ class AgenticKnowledgeConfig:
             ("LOOP_THRESHOLD", "loop_threshold", positive),
             ("STRONG_RECIPE_SCORE", "strong_recipe_score", fraction),
         )
-        for name, target, cast in casts:
-            raw = _env_override(prefix, name)
+        for env_name, attribute, coerce in casts:
+            raw = _env_override(prefix, env_name)
             if raw is None:
                 continue
-            setattr(self, target, cast(raw, f"{prefix}{name}"))
+            setattr(self, attribute, coerce(raw, f"{prefix}{env_name}"))
         raw_scores = _env_override(prefix, "STRONG_RECIPE_SCORES")
         if raw_scores is not None:
             # The label names the variable, as every other cast here does: an

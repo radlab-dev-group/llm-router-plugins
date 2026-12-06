@@ -873,30 +873,45 @@ def _holdout_deltas(chosen: _Point, baseline: _Point) -> Optional[Dict[str, Any]
     reader who sees ``0.0`` in a holdout column reads a measured absence, and
     what they should read is that nobody measured.
     """
-    if chosen.holdout_objective is None or baseline.holdout_objective is None:
-        return None
-    return {
-        "objective": round(chosen.holdout_objective - baseline.holdout_objective, 6),
-        "recipe_hit_rate": round(
-            chosen.holdout_recipe_hit_rate - baseline.holdout_recipe_hit_rate, 4
-        ),
-        "injected_chars_per_turn": round(
-            chosen.holdout_injected_chars_per_turn
-            - baseline.holdout_injected_chars_per_turn,
-            2,
-        ),
-        "char_efficiency": round(
-            chosen.holdout_char_efficiency - baseline.holdout_char_efficiency, 4
-        ),
-        "escalation_precision": round(
-            chosen.holdout_escalation_precision
-            - baseline.holdout_escalation_precision,
+    columns = (
+        ("objective", chosen.holdout_objective, baseline.holdout_objective, 6),
+        (
+            "recipe_hit_rate",
+            chosen.holdout_recipe_hit_rate,
+            baseline.holdout_recipe_hit_rate,
             4,
         ),
-        "escalation_recall": round(
-            chosen.holdout_escalation_recall - baseline.holdout_escalation_recall, 4
+        (
+            "injected_chars_per_turn",
+            chosen.holdout_injected_chars_per_turn,
+            baseline.holdout_injected_chars_per_turn,
+            2,
         ),
-    }
+        (
+            "char_efficiency",
+            chosen.holdout_char_efficiency,
+            baseline.holdout_char_efficiency,
+            4,
+        ),
+        (
+            "escalation_precision",
+            chosen.holdout_escalation_precision,
+            baseline.holdout_escalation_precision,
+            4,
+        ),
+        (
+            "escalation_recall",
+            chosen.holdout_escalation_recall,
+            baseline.holdout_escalation_recall,
+            4,
+        ),
+    )
+    deltas: Dict[str, float] = {}
+    for name, mine, theirs, digits in columns:
+        if mine is None or theirs is None:
+            return None
+        deltas[name] = round(mine - theirs, digits)
+    return deltas
 
 
 def _markdown(result: Dict[str, Any]) -> str:

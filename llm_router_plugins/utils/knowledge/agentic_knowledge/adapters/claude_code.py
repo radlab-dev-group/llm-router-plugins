@@ -12,7 +12,7 @@ reads is the same one Codex writes, which is the point of a shared layer.
 """
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
@@ -52,17 +52,10 @@ class ClaudeCodeAgentAdapter(AgentAdapter):
         Translation of a routing mode into a work mode this plugin serves.
     """
 
-    scope_resolver: Optional[ScopeResolver] = None
-    mode_map: Dict[str, str] = None  # type: ignore[assignment]
+    scope_resolver: ScopeResolver = field(default_factory=ScopeResolver)
+    mode_map: Dict[str, str] = field(default_factory=dict)
 
     name = "claude_code"
-
-    def __post_init__(self) -> None:
-        """Give the optional collaborators their defaults."""
-        if self.scope_resolver is None:
-            object.__setattr__(self, "scope_resolver", ScopeResolver())
-        if self.mode_map is None:
-            object.__setattr__(self, "mode_map", {})
 
     def matches(self, payload: Dict[str, Any]) -> bool:
         """

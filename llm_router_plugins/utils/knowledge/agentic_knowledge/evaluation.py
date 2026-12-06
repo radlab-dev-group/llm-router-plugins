@@ -945,7 +945,7 @@ def _report(
 ) -> Dict[str, Any]:
     """Assemble the final report dictionary."""
     turns = sum(len(session.get("turns") or ()) for session in sessions)
-    report = {
+    report: Dict[str, Any] = {
         "sessions": len(sessions),
         "turns": turns,
         "loop_detection": loop.report(),

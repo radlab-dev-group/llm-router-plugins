@@ -1120,7 +1120,7 @@ class ModelSnapshot:
         return not self.ranker.trained
 
 
-def _as_prior(prior_weights: Optional[Sequence[float]]) -> Optional[Sequence[float]]:
+def _as_prior(prior_weights: Optional[Sequence[float]]) -> Optional[List[float]]:
     """
     The prior mean a fit may start from, or ``None`` for the zero prior.
 
@@ -2011,7 +2011,7 @@ class LabelStore:
         self._key_prefix = key_prefix
         self._ttl = max(float(ttl_seconds), 0.0)
         self._logger = logger
-        self._local: Dict[Tuple[str, str], Dict[Tuple[str, str, str], str]] = {}
+        self._local: Dict[str, Dict[str, str]] = {}
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------------ api -
@@ -2086,7 +2086,7 @@ class LabelStore:
                     value = value.decode()
                 raw[str(field_name)] = str(value)
         rows: List[FeedbackSample] = []
-        for _field_name, value in raw.items():
+        for _field_name, value in (raw or {}).items():
             try:
                 rows.append(FeedbackSample.from_json(json.loads(value)))
             except (TypeError, ValueError):

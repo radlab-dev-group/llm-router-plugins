@@ -22,7 +22,7 @@ and never carries the failure signature.
 
 import re
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     AgentTurn,
@@ -121,7 +121,7 @@ class QueryBuilder:
         names it, so it is a term the search can match on.
     """
 
-    collection_namer: object
+    collection_namer: Callable[..., str]
     min_similarity: float = 0.35
     signature: str = ""
     test_command: str = ""
@@ -198,18 +198,22 @@ class QueryBuilder:
                 phase_limits[name] = None
             elif name not in phase_limits:
                 phase_limits[name] = list(source.phases)
-            elif phase_limits[name] is not None:
-                phase_limits[name] = list(
-                    dict.fromkeys(phase_limits[name] + list(source.phases))
-                )
+            else:
+                known_phases = phase_limits[name]
+                if known_phases is not None:
+                    phase_limits[name] = list(
+                        dict.fromkeys(known_phases + list(source.phases))
+                    )
             if not source.modes:
                 mode_limits[name] = None
             elif name not in mode_limits:
                 mode_limits[name] = list(source.modes)
-            elif mode_limits[name] is not None:
-                mode_limits[name] = list(
-                    dict.fromkeys(mode_limits[name] + list(source.modes))
-                )
+            else:
+                known_modes = mode_limits[name]
+                if known_modes is not None:
+                    mode_limits[name] = list(
+                        dict.fromkeys(known_modes + list(source.modes))
+                    )
             if not source.doc_types:
                 doc_type_limits[name] = None
             elif name not in doc_type_limits:

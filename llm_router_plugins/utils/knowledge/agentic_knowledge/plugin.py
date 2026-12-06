@@ -26,7 +26,7 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, replace
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from llm_router_plugins.plugin_interface import PluginInterface
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
@@ -234,7 +234,6 @@ class AgenticKnowledgePlugin(PluginInterface):
         """Resolve the policy and wire the collaborators; open no connection."""
         super().__init__(logger=logger)
         self._config = config if config is not None else _load_config(self._logger)
-        self._store = store
         self._cache = cache
         self._publisher = publisher
         self._adapters = adapters
@@ -284,10 +283,15 @@ class AgenticKnowledgePlugin(PluginInterface):
         self._feedback_flush_lock = threading.Lock()
         self._feedback_thread: Optional[threading.Thread] = None
         self._budget_warnings: Dict[str, float] = {}
-        self._wire(self._config)
+        # `_wire` builds the store when the caller brought none, so the
+        # attribute is never None past this line and every reader of it
+        # below can say so.
+        self._store: KnowledgeStore = self._wire(self._config, store)
 
     # -------------------------------------------------------------- wiring -
-    def _wire(self, config: AgenticKnowledgeConfig) -> None:
+    def _wire(
+        self, config: AgenticKnowledgeConfig, store: Optional[KnowledgeStore]
+    ) -> KnowledgeStore:
         """
         Build what the policy asks for, opening no connection.
 
@@ -297,8 +301,8 @@ class AgenticKnowledgePlugin(PluginInterface):
         the policy: reading it and validating it is the point at which a
         misconfigured deployment fails.
         """
-        if self._store is None:
-            self._store = KnowledgeStore(
+        if store is None:
+            store = KnowledgeStore(
                 host=config.sse_host,
                 api_prefix=config.sse_prefix,
                 token=config.sse_token,
@@ -313,6 +317,7 @@ class AgenticKnowledgePlugin(PluginInterface):
                 ignore_language_detect=config.sse_ignore_language_detect,
                 logger=self._logger,
             )
+        self._store = store
         if self._publisher is None:
             self._publisher = KnowledgeEventPublisher(
                 connection=config.redis,
@@ -397,6 +402,7 @@ class AgenticKnowledgePlugin(PluginInterface):
                 "agentic knowledge wired: %s",
                 _wiring_summary(config, self._adapters),
             )
+        return self._store
 
     # ---------------------------------------------------------------- apply -
     def apply(self, payload: Any, **kwargs: Any) -> Any:
@@ -512,7 +518,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         self._settle_feedback(turn, mining, turn_number)
         self._flush_feedback(turn)
         candidate_features: Dict[str, CandidateFeatures] = {}
-        if fresh:
+        # `fresh` is a bool three statements up, so the narrowing that
+        # produced it does not reach in here.
+        if fresh and cached is not None:
             context = KnowledgeContext(
                 hits=cached.context.hits,
                 rendered=cached.context.rendered,
@@ -558,7 +566,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         # check used to record `escalate` in the annotation for a request whose
         # model was deliberately left alone.
         explicit = (turn.routing_source or "").lower() == "explicit"
-        target = decision.model_name if decision.action == ACTION_ESCALATE else ""
+        target = (
+            decision.model_name or "" if decision.action == ACTION_ESCALATE else ""
+        )
         if not target and config.escalation_available and not explicit:
             # A loop escalated earlier in this generation stays escalated even
             # when this request's own evidence no longer repeats the loop.  Only
@@ -783,7 +793,9 @@ class AgenticKnowledgePlugin(PluginInterface):
             cache_miss_reason="cold",
         ), dict(getattr(assembler, "candidate_features", None) or {})
 
-    def _skip_cold_knowledge(self, turn: AgentTurn, requests) -> tuple:
+    def _skip_cold_knowledge(
+        self, turn: AgentTurn, requests: Tuple[Any, ...]
+    ) -> Tuple[Any, ...]:
         """
         Drop the mined-knowledge search of a scope that has none.
 
@@ -814,7 +826,7 @@ class AgenticKnowledgePlugin(PluginInterface):
         self,
         requests: Tuple[Any, ...],
         deadline: float,
-    ):
+    ) -> Iterator[Tuple[Any, Tuple[str, ...]]]:
         """
         Search every request at once, keeping the shared read budget.
 
@@ -1663,8 +1675,10 @@ class AgenticKnowledgePlugin(PluginInterface):
                 "down": sum(int(v.get("downvotes", 0) or 0) for v in votes.values()),
                 "source": "redis" if self._redis is not None else "memory",
             }
-        if context is not None and getattr(context, "doc_context", None):
-            digest = context.doc_context
+        digest = (
+            getattr(context, "doc_context", None) if context is not None else None
+        )
+        if digest:
             knowledge["doc_context"] = {
                 "level": "digest",
                 "chars": digest.chars,
@@ -2058,7 +2072,7 @@ def _turn_patch_lines(turn: AgentTurn) -> Tuple[str, ...]:
         return ()
 
 
-def _is_mined_only(request) -> bool:
+def _is_mined_only(request: Any) -> bool:
     """Whether one search asks only for mined knowledge."""
     categories = tuple(str(kind) for kind in request.categories or ())
     return bool(categories) and all(kind in MINED_KINDS for kind in categories)

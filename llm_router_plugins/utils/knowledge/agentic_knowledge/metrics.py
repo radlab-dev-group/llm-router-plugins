@@ -193,7 +193,7 @@ class KnowledgeMetrics:
         """
         snap = self.snapshot(scope, day)
 
-        def ratio(numerator: str, denominator: int):
+        def ratio(numerator: str, denominator: int) -> Optional[float]:
             if not denominator:
                 return None
             return round(snap.get(numerator, 0) / denominator, 4)

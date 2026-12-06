@@ -787,7 +787,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             snapshot = load_snapshot(client, scope, key_prefix=self_prefix)
             if snapshot is not None:
                 print(
-                    json.dumps({"scope": scope, "weights": list(snapshot.weights)})
+                    json.dumps(
+                        {"scope": scope, "weights": list(snapshot.ranker.weights)}
+                    )
                 )
     if args.report:
         print(json.dumps(result, sort_keys=True))

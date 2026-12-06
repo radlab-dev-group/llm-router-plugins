@@ -19,6 +19,7 @@ python -m \
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 # -------------------------------------------------
 # Simple ANSI colour helpers – no external deps needed
@@ -80,7 +81,9 @@ def cmd_index(args: argparse.Namespace) -> None:
     plugin.rag.index_texts(texts)
 
 
-def search_and_show_results(plugin, text_as_query, top_n: int = 10):
+def search_and_show_results(
+    plugin: Any, text_as_query: str, top_n: int = 10
+) -> None:
     docs_and_scores = plugin.rag.search(text_as_query, top_n=top_n)
     for i, [doc, score] in enumerate(docs_and_scores, start=1):
         print(f"{CYAN}--- [{score}] Result {i} ---{RESET}")

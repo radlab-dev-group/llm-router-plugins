@@ -268,11 +268,8 @@ class CodexAgentAdapter(AgentAdapter):
         """
         request: CodexRequest = self._parser.parse(payload)
         scope = self._scope_resolver.resolve(payload)
-        routing = (
-            payload.get("routing")
-            if isinstance(payload.get("routing"), dict)
-            else {}
-        )
+        declared = payload.get("routing")
+        routing = declared if isinstance(declared, dict) else {}
         evidence = self._evidence(request)
         mode = str(payload.get("agent_mode") or routing.get("agent_mode") or "")
         if not mode and not request.activity:

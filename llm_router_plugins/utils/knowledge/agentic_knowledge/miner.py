@@ -1798,7 +1798,7 @@ def mine_commit_fixes(
         return []
 
     events: List[KnowledgeEvent] = []
-    commit = None
+    commit: Optional[Dict[str, Any]] = None
     for line in (completed.stdout or "").splitlines():
         if not line.strip():
             continue

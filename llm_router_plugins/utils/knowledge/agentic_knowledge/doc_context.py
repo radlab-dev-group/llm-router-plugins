@@ -308,7 +308,7 @@ _SYMBOL_HEADING = re.compile(
 )
 
 
-def _symbols_of(headings, given) -> Tuple[str, ...]:
+def _symbols_of(headings: Iterable[Any], given: Iterable[Any]) -> Tuple[str, ...]:
     """
     The API a page's headings declare, in order of first declaration.
 
