@@ -8,7 +8,7 @@ release tagged as `v<version>`.
 
 | Version | Changelog |
 | ------- | --------- |
-| 0.1.10 | **Changed:** the tools' configuration lives in one file — `pyproject.toml` owns `[build-system]`, `[tool.black]`, `[tool.ruff]`, `[tool.bandit]`, `[tool.mypy]` and `[tool.pytest.ini_options]`, `setup.cfg`, `tox.ini`, `.bandit` and `mypy.ini` are deleted, and `pip install ".[dev]"` installs the runner and the tools CI gates on. Ruff takes flake8's place with the rules that name a defect rather than a preference, black writes at 85 columns while the linters read a 100-column ceiling, and the 265 findings the new selection reports are cleared. A setting's vocabulary is written down once in `utils/config_primitives.py` instead of being re-implemented in every config file that reads one, and maskers, guardrails and utils share a single `PluginRegistry` and a single `PluginPipeline`, so adding a layer is a name and a list of factories instead of a copy of the same twenty lines. Three files named `test_*` held no test at all and move to `scripts/maskers/`, where running the first one turns up a pattern with one parenthesis too many; the suite stops installing the checkout onto `sys.path` — 39 bootstraps and the 26 `# noqa: E402` behind them. CI runs the tools it configures: four jobs, lint, build, tests on 3.10/3.12/3.14 and a Redis service for the eighteen integration tests that skipped in every cell, with pylint gated on a score floor of 9.5 (`--fail-under` replaces pylint's exit code rather than adding to it) and bandit gated at medium and above, the four remaining findings annotated at their own site. `python -m build` and `twine check --strict` run for the first time, `scripts/packaging/check_archive.py` reads the file list back out of both archives, and the build stops warning about the `.version` newline and the two resource directories `find_packages` never saw. pylint's 639-line `.pylintrc` dump is replaced by `[tool.pylint]`, the license is declared once instead of twice, the version classifiers stop claiming 3.11 while omitting 3.14 and the `dev` extra becomes ranges; the environment prefix stops being a class named `_DontChangeMe` and gains the test that pins it, the 335-line knowledge-layer fix plan moves under `docs/` where the engine classifies it as a `guide` rather than a `note`, ruff and black run as pre-commit hooks, and the README gains a Development section. **Fixed:** `utils/pipeline.py` no longer imports `ApiModelConfig` from `llm_router_api` at module level, so a fresh install of the plugins does not need the application that ships them; the import moves under `if TYPE_CHECKING:`, which is what it had always been for a type checker, and 140 modules are checked against the declared dependencies instead of 139. |
+| 0.1.10 | **Changed:** the tools' configuration lives in one file — `pyproject.toml` owns `[build-system]`, `[tool.black]`, `[tool.ruff]`, `[tool.bandit]`, `[tool.mypy]` and `[tool.pytest.ini_options]`, `setup.cfg`, `tox.ini`, `.bandit` and `mypy.ini` are deleted, and `pip install ".[dev]"` installs the runner and the tools CI gates on. Ruff takes flake8's place with the rules that name a defect rather than a preference, black writes at 85 columns while the linters read a 100-column ceiling, and the 265 findings the new selection reports are cleared. A setting's vocabulary is written down once in `utils/config_primitives.py` instead of being re-implemented in every config file that reads one, and maskers, guardrails and utils share a single `PluginRegistry` and a single `PluginPipeline`, so adding a layer is a name and a list of factories instead of a copy of the same twenty lines. Three files named `test_*` held no test at all and move to `scripts/maskers/`, where running the first one turns up a pattern with one parenthesis too many; the suite stops installing the checkout onto `sys.path` — 39 bootstraps and the 26 `# noqa: E402` behind them. CI runs the tools it configures: four jobs, lint, build, tests on 3.10/3.12/3.14 and a Redis service for the eighteen integration tests that skipped in every cell, with pylint gated on a score floor of 9.5 (`--fail-under` replaces pylint's exit code rather than adding to it) and bandit gated at its default with the 23 LOW findings annotated at their own line, and mypy gated on a clean tree — 403 errors across 77 of the 139 modules taken to zero, less the four rules `[tool.mypy]` switches off with their counts written beside them. `python -m build` and `twine check --strict` run for the first time, `scripts/packaging/check_archive.py` reads the file list back out of both archives, and the build stops warning about the `.version` newline and the two resource directories `find_packages` never saw. pylint's 639-line `.pylintrc` dump is replaced by `[tool.pylint]`, the license is declared once instead of twice, the version classifiers stop claiming 3.11 while omitting 3.14 and the `dev` extra becomes ranges; the environment prefix stops being a class named `_DontChangeMe` and gains the test that pins it, the 335-line knowledge-layer fix plan moves under `docs/` where the engine classifies it as a `guide` rather than a `note`, ruff and black run as pre-commit hooks, and the README gains a Development section. The prefix eight modules spelled out by hand is composed off `MAIN_ENV_PREFIX`, a test asserts that exactly one literal assignment of it is left, and the four simple-semantic overrides are named the way the plugin reads them. `release.yml` turns a `v*` tag into an upload through a trusted publisher, checking first that the tag, `.version` and the changelog's table name one release. The twelve documents under `docs/` are linked from the README and indexed by a new section 7. **Fixed:** `utils/pipeline.py` no longer imports `ApiModelConfig` from `llm_router_api` at module level, so a fresh install of the plugins does not need the application that ships them; the import moves under `if TYPE_CHECKING:`, which is what it had always been for a type checker, and 140 modules are checked against the declared dependencies instead of 139. |
 | 0.1.9 | **Added:** the knowledge layer accepts a green compiler, linter, type-checker or shell run as a verified fix (`verification_type`), mines two new kinds (`task_solution`, `tool_recipe`), scores injected knowledge so a debunked recipe sinks and a proven one rises, warns before a known dead end, and retries a path-scoped search that came back empty. The read path asks a better question and answers it with less — keywords mined from the user's sentence, `path_scope_for` scoped by shared module instead of common prefix, `max_results` derived from the mode's source limits, and the debug query built from the line that names the failure; a contested top-5 is re-asked through the cross-encoder before the block is built (`rerank_when_contested`, off by default); the signature bonus is continuous (Jaccard of the failure tokens) and a superseded same-file recipe is damped; lockfile-only patches stop quoting themselves into recipes and a reverted change is mined as `reverted_paths`; `--bootstrap-git` seeds a scope from the fix commits of its own history; the attribution window spans 3 requests with a 0.85-per-turn discount and a verdict is checked against the change itself — `adopted` at ≥40% diff overlap, unattributed below 5%, `reverted` at −1.0; the ranker gains a `pairwise` (RankNet) objective beside `pointwise`, a cross-repository meta-prior for cold scopes (`meta_prior_enabled`, off by default), and a 22-feature candidate (interactions, loop level, `is_human_doc`, `patch_sim_prior`, `query_intent_align`, `error_class_match`) under `SNAPSHOT_SCHEMA` 2; the tune gains `--search bayesian` (seeded TPE on the multi-criteria objective) and `--write-policy`, which writes the chosen point as a reviewable `agentic_knowledge.tuned.json` proposal the layer never loads. **Changed:** injected diffs keep their line structure in fenced ```diff blocks (quote ceiling 1800, truncation never opens a fence), the pre-compaction archive reads as a `Previous Conversation Milestones` timeline, the cross-encoder reranker (`rerank_results`) and adaptive model escalation ship enabled by default (`strong_recipe_score` `0.6`), `.plans` is excluded from the documentation scan. Snapshots of schema 1 are refused, not read under the wrong names. **Fixed:** stores archived compaction windows as complete documents to preserve full knowledge state during compaction. The attribution window no longer drops an entry a no-verdict turn was not meant to judge; `_commit_patch` shows the patch in the repository it mines from; `LabelStore` logs a failed write instead of raising; the tune's `--search`/`--evaluations`/`--write-policy` flags exist. |
 | 0.1.8 | **Fixed:** NIP number detection in `NipRule` to support spaces and 3-2-2-3 grouping format (`118 193 42 72`, `118-19-34-272`); restricted `KrsRule` regex to plain 10-digit strings (`\d{10}`), preventing space-separated or malformed NIP numbers from being erroneously classified as KRS in the masking pipeline. **Added:** dedicated test suite in `tests/test_nip_rule.py` for NIP formatting, boundary conditions, markdown markers, and pipeline precedence over KRS. |
 | 0.1.7 | **Added:** exported all built-in rule classes (`KrsRule`, `RegonRule`, `PostalCodeRule`, `NrbRule`, `UrlRule`, `EuVatRule`, etc.) in `fast_masker.rules.__init__`. **Changed:** unified pseudonym formatting across all `FastMasker` rules via `_format_pseudo` helper in `BaseRule`, preventing duplicate outer brackets when custom bracketed formats (e.g. `[TAG_1]`, `{TAG}`) are passed from `anonymizer_fn`. **Fixed:** phone number boundary matching in `PhoneRule` (`(?<!\d)` / `(?!\d)`) allowing detection adjacent to punctuation, quotes, and brackets; expanded Polish phone prefix support (infolines `80x`, mobile `88`, landline area codes `12`-`95`) and support for parenthesized area/country codes in domestic and international rules; corrected EU VAT validation (`is_valid_eu_vat`) to enforce valid EU member state prefixes and structure (including Polish NIP checksum validation for `PL`), eliminating false-positive VAT/NIP matches on concatenated text (e.g. `waluty2026`). |
@@ -194,8 +194,8 @@ release tagged as `v<version>`.
   `>=3.10` and no cell had installed a 3.10, and the eighteen Redis
   integration tests in `test_codex_routing_state.py` opt in with
   `CODEX_ROUTING_REDIS_URL` and skipped in every cell they ran in. There are
-  four jobs now: `lint` runs ruff and black over the tree, pylint and bandit
-  over the package, and reports mypy; `build` builds the archives and checks
+  four jobs now: `lint` runs ruff and black over the tree and pylint,
+  bandit and mypy over the package; `build` builds the archives and checks
   them; `tests` gains 3.10 beside 3.12 and 3.14; `tests-redis` provides the
   server, and sets the variable at job level because the test module reads it
   once at import time. The lint job installs `.[dev]`, so the extra CI needs is
@@ -221,7 +221,8 @@ release tagged as `v<version>`.
   now says `usedforsecurity=False` — also what lets a FIPS build hash anything
   at all; the docstore pickle the FAISS store reads back; and two
   `from_pretrained` calls on a model path the deployment configures. mypy is
-  reported rather than gated, at 403 errors across 77 of the 139 modules.
+  the third and is not held to a number: the bullet on the type checker
+  below takes its 403 errors across 77 of the 139 modules to zero.
 
 - **Building the distribution is checked, and the build stops warning.**
   `python -m build` had never run in CI, and running it turns up three things.
@@ -325,8 +326,8 @@ release tagged as `v<version>`.
   ran five tools and a commit could reach the push having run none of them.
   `.pre-commit-config.yaml` runs ruff and black and only those two: pylint is
   four minutes over 139 modules, bandit re-reads the tree it has just read, and
-  mypy reports 403 errors across 77 of the 139 modules without gating on any of
-  them. The hooks are `repo: local` rather than the `ruff-pre-commit` and
+  mypy is three and a half minutes over the same 139. The hooks are
+  `repo: local` rather than the `ruff-pre-commit` and
   `black-pre-commit-mirror` repositories, because each of those builds its own
   environment from a pinned rev and the version of a tool would then be written
   down twice — once in the `dev` extra's range and once as a rev nobody
@@ -337,13 +338,95 @@ release tagged as `v<version>`.
   ended on a RAG search example, and said nothing about the tree it lives in, so
   a contributor read the workflow file to find out which commands to run and
   what each one is held to. Section 6 carries the one install, the commands as
-  CI runs them — `bandit … -c pyproject.toml -ll` rather than `bandit -r`,
+  CI runs them — `bandit … -c pyproject.toml` rather than `bandit -r`,
   because `-c` is not optional, and `pylint llm_router_plugins` rather than
   `pylint .`, because pylint cannot be handed `tests/` — the two line-length
   numbers, the four jobs and what each gates on, and the extras. Every number in
   it is one `pyproject.toml` or the workflow already carries; the test count is
   left out, because a number in the README that moves is the one that goes stale
   first.
+
+- **The prefix is composed all the way down, and a test says so.**
+  `constants.py` names `MAIN_ENV_PREFIX` and four modules build their variables from it,
+  but eight assigned the literal `"LLM_ROUTER_"` themselves: two prefixes and three
+  variable names that restated the root by hand. The value was right in all of them and
+  no environment variable moves; what was wrong is that the chain `MAIN_ENV_PREFIX ->
+  SEMANTIC_ROUTING_PREFIX -> …` stopped being drawn after four, so a deployment that
+  renamed the prefix would have followed those and left the rest reading variables
+  nothing exports, with no error, because every read carries a default. They are
+  f-strings now — `worker.py`'s two reads of the router's own prefix included, which
+  become `_IN_DEBUG_ENV` and `_LOG_LEVEL_ENV` — and the two scripts take the prefix from
+  the package rather than spelling it a third time. `tests/test_constants.py` grows the
+  test that says so: it reads the source of the package and the scripts and asserts that
+  exactly one literal assignment remains, which is what the two it already had miss —
+  neither notices a layer that went back to typing the eleven characters out. 8 literal
+  assignments before, 1 after, and 9 prefix constants byte-identical to what they were.
+
+- **The four simple-semantic overrides are named the way the plugin reads them.**
+  Composing the prefix exposed a name that had already drifted. The reader builds its
+  variables from `LLM_ROUTER_ROUTING_SEMANTIC_`, so the four overrides carry that
+  segment, and three documents named them without it: the top-level README,
+  `utils/routing/README.md` in nine places including the sentence that states the
+  prefix, and — in code — the two warnings `_load_config` writes when the thresholds are
+  malformed. Two documents already had it right, which is what makes this a drift and
+  not a difference of opinion. It is not cosmetic: an operator who follows the routing
+  README exports `LLM_ROUTER_ROUTING_MODELS`, the plugin reads `…_SEMANTIC_MODELS`,
+  finds nothing and falls back to the shipped pool. The warnings were the worse half,
+  because they are the one an operator reads *after* setting a variable, and they
+  corrected a value they were told about by naming a variable nothing reads.
+
+- **Bandit gates at its default, and the 23 LOW findings are annotated where they are.**
+  The lint job ran `bandit … -ll`, and the flag was doing one job: carrying 23 LOW
+  findings past the gate so that the four worth an annotation could stay annotated at
+  their own sites. But `-ll` is a severity filter applied at the gate, and a filter at
+  the gate is not a decision about a finding but about the class — so a 24th LOW finding
+  would have been invisible in exactly the way the first 23 were, and a reader of the
+  workflow had no way to tell the two kinds apart. The flag is gone and each of the 23
+  carries a bare `# nosec` with its reason in a comment above it: twelve
+  `random.Random()` exploration draws, three strings bandit read as credentials, two
+  `token` defaults of `""`, the miner's five `subprocess` calls and its one bare `git`,
+  and the docstore's `import pickle`. What stays in `[tool.bandit]`'s `skips` is the
+  other kind — B101's five asserts and the eleven `try`/`except` that passes or
+  continues over an optional import — which is a statement about the layer and not about
+  a line.
+
+- **mypy is held to strict, less the four rules it names, and the count is zero.**
+  `[tool.mypy]` said `strict = true` and nothing else, with a comment above it
+  explaining why CI only reported the count — 403 errors across 77 of the 139 modules,
+  no breakdown, and no way to tell from the file which of them anyone intended to fix.
+  Strict accounts for 250 of the 403, and the three rules behind the other 154 report a
+  property the package shares rather than a line: 38 of the 77 files are
+  `fast_masker/rules/*`, one `Dict`-typed field and one unannotated `apply` per rule.
+  Each of the four is switched off in the table with its count beside it, which is a
+  smaller statement than the 250 `# type: ignore` it would otherwise need and one a
+  reader can turn back on to see what the tree owes. The remaining 167 are annotations,
+  and two of them were declarations the code had outgrown — `is_collection_of` annotated
+  `-> bool` while returning `Optional[str]`, and a `snapshot.weights` that is
+  `snapshot.ranker.weights`. `continue-on-error` comes off in the same release, and the
+  three places that said mypy reports its count now say what it gates on.
+
+- **A `v*` tag builds the release and uploads it.**
+  Nine releases were tagged and published by hand and the tag carried no meaning a
+  workflow could read: `ci.yml` triggers on `push.branches`, so a tag reaches neither of
+  its triggers. `release.yml` is one job — the version step, then the build half
+  `ci.yml` already runs and not the test half, because the commit under the tag started
+  CI when it was pushed — and then `pypa/gh-action-pypi-publish`, which exchanges the
+  runner's id-token for a scoped upload token rather than holding a PyPI API token in
+  the repository's secrets. Ahead of the build is the one check none of those can make:
+  three files carry the version and none reads another, and they disagreed this cycle. A
+  distribution built from a `.version` that reads 0.1.9 under a `v0.1.10` tag passes
+  `twine check` and the index refuses it with a conflict long after the run started.
+
+- **The twelve documents under `docs/` are linked from the README.**
+  Nine of them are a guide per plugin, and each of those nine has a README of its own
+  beside the code, so the operator's set and the maintainer's set sat side by side with
+  one of the two reachable from the front door. Each plugin section now links its guide
+  beside the README it already linked, and a new section 7 indexes all twelve, because
+  `kb-fix-plan.pl.md` is a plan and has no plugin section to hang off. Section 7 also
+  answers why the directory is called `docs/`, which turns out to be a decision already
+  in code rather than a convention: `classify_document` classifies by path alone,
+  `guide` is in the `doc_types` of all six work modes and `note` in two, so a document
+  that moves out stops being retrieved by four of the six.
 
 ### Fixed
 
