@@ -1,4 +1,4 @@
-# POPRAWA_KB — plan naprawy warstwy wiedzy (`agentic_knowledge`)
+# Plan naprawy warstwy wiedzy (`agentic_knowledge`)
 
 > **Status po realizacji (2026-10-28):** etap 0–4 wykonany na gałęzi `fix.kb-improvements`; każda pozycja ma status i commit poniżej przy sobie. Testy: `1624 passed, 19 skipped` (zestaw `agentic`), pełny przebieg `2067 passed, 19 skipped`.
 
