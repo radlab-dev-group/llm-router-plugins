@@ -583,10 +583,9 @@ class KnowledgeIndexWorker:
 
     def _forget(self, entry_id: Any) -> None:
         """Drop an entry's attempt counter once it is settled."""
-        try:
+        # A leftover counter expires on its own.
+        with contextlib.suppress(Exception):
             self._redis_client().delete(self._tries_key(entry_id))
-        except Exception:  # a leftover counter expires on its own
-            return
 
     # --------------------------------------------------------------- reclaim -
     def _reclaim_due(self) -> None:
