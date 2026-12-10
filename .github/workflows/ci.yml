@@ -52,12 +52,15 @@ jobs:
 
       - name: Install the package and the tools
         # The extras are not optional for a linter.  ruff, pylint and mypy all
-        # follow imports into the package, so a tree installed without `ml` and
-        # `agentic-knowledge` leaves half its modules unresolved and reports the
-        # other half on missing imports.
+        # follow imports into the package, so a tree installed without `ml`,
+        # `agentic-knowledge` and `rag` leaves half its modules unresolved and
+        # reports the other half on missing imports: the RAG engine imports
+        # langchain and langchain_community behind a guard the linters still
+        # read, and without the extra every import behind that guard comes back
+        # unresolved and, in pylint's reading, every name possibly unbound.
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,agentic-knowledge,ml]"
+          python -m pip install -e ".[dev,agentic-knowledge,ml,rag]"
 
       # The first two read the whole tree; the three after them read the
       # package.  pylint cannot be handed tests/ or scripts/ - neither has an
@@ -76,7 +79,7 @@ jobs:
         # now, so this is the command a developer runs and the config says what
         # it means.  The gate is the score, because --fail-under replaces
         # pylint's message exit code rather than adding to it
-        # (pylint/lint/run.py), and the report is 139 modules and 126
+        # (pylint/lint/run.py), and the report is 139 modules and 124
         # broad-exception-caught, so the exit code alone could only ever be the
         # message bitmask.
         run: pylint llm_router_plugins

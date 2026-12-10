@@ -66,9 +66,15 @@ setup(
             "numpy",
             "scipy",
         ],
-        # LangChain-based RAG utilities.
+        # LangChain-based RAG utilities.  The engine imports langchain_community
+        # beside langchain itself — the meta-package does not carry it — so the
+        # extra has to name both or an install of it leaves the engine one
+        # ImportError short of running.  Both are held under the major the tree
+        # is written and measured against, the reasoning the dev extra gives for
+        # its ceilings.
         "rag": [
-            "langchain",
+            "langchain>=0.3,<1",
+            "langchain-community>=0.3,<0.4",
             "Pillow",
         ],
         # Agentic knowledge layer: the SSE client and the stream/cache backend.
