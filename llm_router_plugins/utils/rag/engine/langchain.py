@@ -174,7 +174,12 @@ if USE_LANGCHAIN_RAG:
             return all_embeddings
 
 
-class LangChainRAG:
+# The guard at the top of this module binds the stack the class drives: every
+# name a method references is imported under `if USE_LANGCHAIN_RAG:`, and the
+# plugin layer refuses to construct the class while that guard is false, so by
+# the time any method runs every name is bound.  pylint reads the conditional
+# import as "maybe unbound" at each use inside the class body.
+class LangChainRAG:  # pylint: disable=possibly-used-before-assignment
     """
     A tiny RAG helper that:
 
