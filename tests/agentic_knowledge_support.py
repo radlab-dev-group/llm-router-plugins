@@ -332,6 +332,8 @@ class FakePublisher:
         self.published.extend(events)
         from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
             STATUS_OK as OK,
+        )
+        from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
             PublishStatus,
         )
 
@@ -343,6 +345,8 @@ class FakePublisher:
         self.published.extend(events)
         from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
             STATUS_OK as OK,
+        )
+        from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
             PublishStatus,
         )
 

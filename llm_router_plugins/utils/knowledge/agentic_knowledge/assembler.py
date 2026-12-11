@@ -23,15 +23,11 @@ the prompt changing under the provider's own cache.
 import datetime
 import math
 import re
-
 from dataclasses import dataclass, field
 from dataclasses import replace as _replace_meta
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import ModePolicy
-from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
-    CandidateFeatures,
-)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (
     DocContext,
     render_doc_context,
@@ -48,6 +44,9 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
     DocumentMeta,
     parse_document_name,
     parse_document_text,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
+    CandidateFeatures,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
     SCALE_RERANKER,
@@ -559,8 +558,10 @@ class ContextAssembler:
         feedback_mult = (
             1.0 if learned > 0.0 else self._feedback_multiplier(hit.document_name)
         )
-        vote = (base * weight + self._bonus(meta, kind)) * feedback_mult * (
-            learned if learned > 0.0 else 1.0
+        vote = (
+            (base * weight + self._bonus(meta, kind))
+            * feedback_mult
+            * (learned if learned > 0.0 else 1.0)
         )
         return _Candidate(
             hit=KnowledgeHit(
@@ -756,8 +757,10 @@ class ContextAssembler:
             kind = candidate.hit.category
             if used.get(kind, 0) >= candidate.source_max:
                 continue
-            head_room = max_chars - spent - (
-                len(_section_title(kind)) + 1 if kind not in opened else 0
+            head_room = (
+                max_chars
+                - spent
+                - (len(_section_title(kind)) + 1 if kind not in opened else 0)
             )
             ceiling = self._quote_ceiling(candidate, head_room, doc_files)
             cost = len(_entry(candidate, limit=ceiling, doc_files=doc_files)) + 1
@@ -1329,9 +1332,7 @@ def _entry_head_len(candidate: _Candidate, doc_files: Sequence[str] = ()) -> int
     citation = [hit.category, f"in {hit.phase}" if hit.phase else ""]
     if hit.created_at:
         citation.append(
-            datetime.datetime.fromtimestamp(
-                hit.created_at, tz=datetime.timezone.utc
-            )
+            datetime.datetime.fromtimestamp(hit.created_at, tz=datetime.timezone.utc)
             .date()
             .isoformat()
         )

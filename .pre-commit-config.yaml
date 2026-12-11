@@ -1,0 +1,37 @@
+# The two gates that are fast and mechanical, run before the commit rather than
+# after the push.
+#
+#   ruff, black   Clean over the tree today, both take seconds, and both are the
+#                 two that had already drifted - 24 of the 196 files black was
+#                 asked about were not at 85 columns.  A formatter that only runs
+#                 in CI turns every drift into a red job and a re-push.
+#
+# pylint, bandit and mypy stay in CI.  pylint is four minutes over 139 modules,
+# bandit re-reads the tree it has just read, and mypy is three and a half
+# minutes over the same 139 - clean now, and still not something to ask of every
+# commit.
+#
+# repo: local, and not the ruff-pre-commit and black-pre-commit-mirror
+# repositories.  Each of those builds its own environment from a pinned rev, so
+# the version would be written down twice: once in the `dev` extra's range and
+# once as a rev nobody revisits.  Both mirrors sit exactly on the versions
+# installed today - ruff-pre-commit v0.17.6, black-pre-commit-mirror 26.10.1 -
+# which is what a pin that is never reopened looks like on the day it is written.
+# A local hook runs the binary `pip install ".[dev]"` puts on PATH, which is the
+# same install the lint job runs, so --fix and --check come from one program and
+# cannot disagree about what a clean tree is.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: ruff check --force-exclude --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: black
+        name: black
+        entry: black --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true

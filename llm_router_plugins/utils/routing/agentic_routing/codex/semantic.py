@@ -21,18 +21,16 @@ same text twice.
 
 import logging
 import math
-from numbers import Real
-
 from dataclasses import dataclass
-from typing import Any, Dict, Mapping, Optional, Tuple
-
-from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
-    CodexRequest,
-    REQUEST_CLASS_AUX_TITLE,
-    REQUEST_CLASS_COMPACTION,
-)
+from numbers import Real
+from typing import Any, Dict, Mapping, Optional, Tuple, TypedDict
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.config import CodexMode
+from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
+    REQUEST_CLASS_AUX_TITLE,
+    REQUEST_CLASS_COMPACTION,
+    CodexRequest,
+)
 from llm_router_plugins.utils.routing.agentic_routing.codex.phase import (
     describe_activity,
 )
@@ -112,6 +110,26 @@ class SemanticDecision:
     margin: Optional[float] = None
     outcome: str = OUTCOME_UNAVAILABLE
     reason: str = ""
+
+
+class _RankedShape(TypedDict):
+    """
+    The five fields every ranked :class:`SemanticDecision` carries.
+
+    Seven of the return sites in :meth:`CodexSemanticLayer.decide` build the
+    same prefix of a decision and differ only in ``mode``, ``outcome`` and
+    ``reason``.  Spelling the five out once - instead of letting a plain
+    literal infer ``dict[str, object]`` from two of the values being optional -
+    is what lets mypy check the ``**shape`` spread at each of them; against a
+    bare dict the spread is unchecked and reports every field it cannot see
+    through.
+    """
+
+    similarity: float
+    target: str
+    runner_up: str
+    runner_up_similarity: Optional[float]
+    margin: Optional[float]
 
 
 class CodexSemanticLayer:
@@ -403,7 +421,9 @@ class CodexSemanticLayer:
         )
         runner_up = runner[1] if runner else ""
         runner_similarity = runner[0] if runner else None
-        margin = similarity - runner_similarity if runner else None
+        margin = (
+            similarity - runner_similarity if runner_similarity is not None else None
+        )
         self._info(
             "CodexRouting: semantic target=%s similarity=%.4f runner_up=%s "
             "runner_similarity=%s margin=%s",
@@ -413,7 +433,7 @@ class CodexSemanticLayer:
             "-" if runner_similarity is None else f"{runner_similarity:.4f}",
             "-" if margin is None else f"{margin:.4f}",
         )
-        shape = {
+        shape: _RankedShape = {
             "similarity": similarity,
             "target": target,
             "runner_up": runner_up,

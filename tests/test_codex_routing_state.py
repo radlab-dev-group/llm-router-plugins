@@ -1,6 +1,5 @@
 """Shared session memory: key isolation, contract, wiring and ENV configuration."""
 
-import copy
 import json
 import logging
 import os
@@ -13,14 +12,12 @@ from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 import pytest
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.classifier import (
     SOURCE_FALLBACK,
-    SOURCE_PHASE,
     SOURCE_MEMORY,
+    SOURCE_PHASE,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
     CodexRoutingConfig,
@@ -41,6 +38,7 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     RedisConnectionSettings,
     RedisRoutingStateStore,
     SessionRoutingState,
+    _result,
     build_state_store,
     connection_from_env,
     memory_config_from_raw,
@@ -50,9 +48,6 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     resolve_memory,
     session_key,
     validate_connection,
-)
-from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
-    _result,  # noqa: E402
 )
 
 PREFIX = "LLM_ROUTER_ROUTING_SEMANTIC_AGENTIC_CODEX_"

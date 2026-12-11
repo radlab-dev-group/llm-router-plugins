@@ -13,7 +13,7 @@ The rule:
 """
 
 import re
-from typing import Optional, Callable, Match, Tuple, List
+from typing import Callable, List, Match, Optional, Tuple
 
 from llm_router_plugins.maskers.fast_masker.rules.base_rule import (
     BaseRule,

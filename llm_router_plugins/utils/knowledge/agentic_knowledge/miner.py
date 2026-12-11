@@ -34,7 +34,6 @@ which is what makes a retried request harmless.
 import datetime
 import re
 import shlex
-
 from dataclasses import dataclass, field
 from typing import (
     Any,
@@ -1440,7 +1439,6 @@ def _reverted_paths(turn: AgentTurn) -> List[str]:
     was not kept.
     """
     arguments = _call_arguments(turn)
-    texts = _output_texts(turn)
     patched: Dict[str, str] = {}
     reverts: List[str] = []
     for item in turn.activity:
@@ -1468,9 +1466,8 @@ def _reverted_paths(turn: AgentTurn) -> List[str]:
                     # The difference is in the lines: lines the first patch
                     # added and the second removes are an undo, and they are
                     # the only kind that is.
-                    if _undoes(patched[path], body):
-                        if path not in reverts:
-                            reverts.append(path)
+                    if _undoes(patched[path], body) and path not in reverts:
+                        reverts.append(path)
                 else:
                     patched[path] = body
     return reverts
@@ -1716,9 +1713,7 @@ def _is_nontrivial_tool_command(cmd: str) -> bool:
         )
     ):
         return len(c.split()) > 1
-    if "-" in c and len(c.split()) > 1:
-        return True
-    return False
+    return bool("-" in c and len(c.split()) > 1)
 
 
 # ------------------------------------------------------------------ bootstrap --
@@ -1786,10 +1781,12 @@ def mine_commit_fixes(
     ]
     if since:
         command = command[:2] + ["--since", str(since)] + command[2:]
+    # A fixed argv list and no shell, and the program is the repository's own
+    # history: `git log` over the tree the layer bootstraps from.
     try:
-        import subprocess
+        import subprocess  # nosec B404
 
-        completed = subprocess.run(
+        completed = subprocess.run(  # nosec B603
             command,
             cwd=str(repo_root),
             capture_output=True,
@@ -1801,7 +1798,7 @@ def mine_commit_fixes(
         return []
 
     events: List[KnowledgeEvent] = []
-    commit = None
+    commit: Optional[Dict[str, Any]] = None
     for line in (completed.stdout or "").splitlines():
         if not line.strip():
             continue
@@ -1913,10 +1910,13 @@ def _commit_patch(commit_hash: str, path: str, repo_root: str = "") -> str:
     """The patch of one file in one commit; ``""`` when git will not show it."""
     if not commit_hash or not path:
         return ""
+    # The same fixed argv list, for one file's patch.  B607 is the bare `git`:
+    # resolved from PATH rather than by absolute path, which is what lets the
+    # miner run in whatever checkout the router happens to be in.
     try:
-        import subprocess
+        import subprocess  # nosec B404
 
-        completed = subprocess.run(
+        completed = subprocess.run(  # nosec B603 B607
             ["git", "show", "--format=", "-U3", commit_hash, "--", path],
             cwd=str(repo_root) or None,
             capture_output=True,
@@ -1934,6 +1934,4 @@ def _is_noise_path(path: str) -> bool:
     name = str(path).rsplit("/", 1)[-1].lower()
     if name in _NOISE_FILENAMES or name.endswith(_NOISE_SUFFIXES):
         return True
-    if name.endswith((".pyc", ".pyo")):
-        return True
-    return False
+    return bool(name.endswith((".pyc", ".pyo")))

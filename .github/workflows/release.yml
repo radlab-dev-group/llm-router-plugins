@@ -1,0 +1,116 @@
+name: Release
+
+# One job, and a tag is the only thing that starts it.
+#
+#   release   The tag names the release and nothing else does.  ci.yml triggers
+#             on `push.branches`, so a `v*` tag reaches neither of its triggers
+#             and the commit under the tag was already checked when it was
+#             pushed to the branch it came from - so this job runs the build
+#             half and not the test half: `python -m build`, `twine check
+#             --strict`, the file list read back out of both archives, and then
+#             the upload.  Ahead of them, the one check neither of those can
+#             make, because three files carry the version and none reads
+#             another.
+
+on:
+  push:
+    tags: ["v*"]
+
+# The upload authenticates with a credential the runner asks PyPI for, and
+# asking is a permission rather than a feature: `id-token` is what the runner
+# presents to mint it, and `contents: read` is the checkout and nothing more.
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: build and upload
+    # Two tags pushed close together would otherwise build and upload in
+    # parallel, and the later tag could reach the index before the earlier
+    # one.  The second run waits for the first to finish and then uploads -
+    # the order the tags were pushed in, and never a second upload of the
+    # same version.
+    concurrency:
+      group: pypi-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # The environment is part of the credentials and not a formalitKy.  A trusted
+    # publisher on PyPI is registered against an owner, a repository, an
+    # environment name and optionally a tag pattern; the name has to be the one
+    # configured there or PyPI answers "unknown publisher" and the upload fails
+    # after the build has already run.  It is also where a required reviewer can
+    # be switched on later without touching this file.
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The token this leaves in the workspace is the repository's.  The one
+          # the publish step needs is minted from `id-token` and belongs to
+          # PyPI, and a checkout credential sitting in the git config is how a
+          # step ends up reaching for the wrong one.
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: The tag, .version and the changelog name one release
+        # setup.py reads the version out of `.version`, and the CHANGELOG's
+        # Summary table is what a reader goes to for what shipped.  Neither one
+        # knows about the tag.  A v0.1.10 tag built against a `.version` still
+        # reading 0.1.9 uploads cleanly - `twine check` passes, the archives
+        # carry every resource - and the index refuses it with a version
+        # conflict long after the run started, on a release nobody can name.
+        # The table row is checked rather than the `## 0.1.10` heading because
+        # the row is the summary a release is described by, and it is the one
+        # that was missing a version while the section below it described it.
+        shell: bash
+        run: |
+          tagged="${GITHUB_REF_NAME#v}"
+          declared="$(tr -d '[:space:]' < .version)"
+          tabled="$(awk -F'[|[:space:]]+' '
+            /^\|[[:space:]]*[0-9]/ { print $2; exit }
+          ' CHANGELOG.md)"
+          echo "tag v${tagged}, .version ${declared}, changelog table ${tabled}"
+          for version in "${declared}" "${tabled}"; do
+            if [[ "${tagged}" != "${version}" ]]; then
+              echo "::error title=Version mismatch::v${tagged} and ${version}"
+              exit 1
+            fi
+          done
+
+      - name: Build the sdist and the wheel
+        # Isolated for the reason the build job in ci.yml gives: what is checked
+        # here has to be what a `pip install` of the archive gets, and the
+        # [build-system] floor decides which setuptools runs rather than the one
+        # installed on the runner.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine
+          python -m build
+
+      - name: twine check
+        run: twine check --strict dist/*
+
+      - name: The archives carry the resources and the version file
+        # twine check reads the metadata and never the file list, so the list is
+        # read back out of the archives: the five resource JSONs the package
+        # loads its shipped configuration from, and the `.version` file setup.py
+        # reads.  Both are things a distribution can lose without a test
+        # noticing, and the upload is the step that makes losing them permanent.
+        run: python3 scripts/packaging/check_archive.py
+
+      - name: Publish to PyPI
+        # Trusted publishing rather than a TWINE_PASSWORD secret: the runner
+        # exchanges its id-token for a short-lived token scoped to this
+        # repository, this environment and this tag pattern, so there is no
+        # long-lived credential in the repository secrets to rotate or to leak.
+        # `twine upload dist/*` with TWINE_USERNAME=__token__ and a PyPI API
+        # token in TWINE_PASSWORD is the same upload, and it is the fallback -
+        # the reason twine is installed above rather than by the action is that
+        # running these four steps by hand is the other way to ship a release.
+        uses: pypa/gh-action-pypi-publish@release/v1

@@ -20,8 +20,8 @@ Two properties keep the request path fast and the store honest.
   The worker retries on its own side.
 """
 
+import contextlib
 import json
-
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence
 
@@ -398,10 +398,8 @@ class KnowledgeEventPublisher:
 
     def _release(self, client: Any, event: KnowledgeEvent) -> None:
         """Give back a claim whose append did not land."""
-        try:
+        with contextlib.suppress(Exception):  # releasing is best-effort
             client.delete(self._seen_key(event))
-        except Exception:  # releasing is best-effort
-            return
 
     def _append(self, client: Any, event: KnowledgeEvent) -> bool:
         """Append one event to the stream."""

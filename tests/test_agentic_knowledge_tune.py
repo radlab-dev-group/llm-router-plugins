@@ -14,17 +14,9 @@ for.
 
 import json
 import pathlib
-import sys
 
 import pytest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
-from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
-    AgenticKnowledgeConfig,
-    ModePolicy,
-    SourcePolicy,
-)
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.tune import (
     _apply,
     _escalation_precision,
@@ -32,12 +24,15 @@ from llm_router_plugins.cli.plugins.utils.agentic_knowledge.tune import (
     build_parser,
     tune,
 )
-
-DATASET = (
-    pathlib.Path(__file__).resolve().parent / "data" / "agentic_knowledge_eval.json"
+from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+    AgenticKnowledgeConfig,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.evaluation import (
     load_sessions,
+)
+
+DATASET = (
+    pathlib.Path(__file__).resolve().parent / "data" / "agentic_knowledge_eval.json"
 )
 
 
@@ -66,12 +61,8 @@ def test_a_grid_point_moves_the_four_numbers_and_nothing_else():
     for name, policy in variant.modes.items():
         original = config.modes[name]
         assert policy.max_chars == original.max_chars
-        for source, before in zip(policy.sources, original.sources):
-            expected = (
-                1.25
-                if source.category == "recipe"
-                else before.weight
-            )
+        for source, before in zip(policy.sources, original.sources, strict=True):
+            expected = 1.25 if source.category == "recipe" else before.weight
             assert source.weight == pytest.approx(expected)
     # And the original is untouched: a grid that writes through to the policy
     # it started from measures a different policy on every point.
@@ -80,7 +71,7 @@ def test_a_grid_point_moves_the_four_numbers_and_nothing_else():
         assert all(
             source.weight == before.weight
             for source, before in zip(
-                policy.sources, base_config().modes[name].sources
+                policy.sources, base_config().modes[name].sources, strict=True
             )
         )
 
@@ -184,7 +175,10 @@ def test_the_precision_floor_is_a_constraint_not_a_tie_breaker():
 
 def test_a_variant_that_escalates_on_nothing_reports_no_precision():
     """A constraint on escalations is a constraint on the ones made."""
-    report = {"variants": {"read_escalate": {"escalations": 0}}, "loop_detection": {}}
+    report = {
+        "variants": {"read_escalate": {"escalations": 0}},
+        "loop_detection": {},
+    }
     assert _escalation_precision(report) == 1.0
     made = {
         "variants": {
@@ -250,8 +244,6 @@ def test_the_markdown_justifies_the_choice_with_the_numbers():
 
 
 def test_the_json_report_names_the_grid_and_the_winner(tmp_path):
-    config = base_config()
-    sessions = load_sessions(DATASET)
     out = tmp_path / "report.json"
     code = tune_main(
         [
@@ -307,15 +299,15 @@ def test_the_tune_never_writes_to_the_policy():
 
 # ------------------------------------------------------ the split of the grid
 def _tiny_tune(config, sessions, **overrides):
-    args = dict(
-        min_similarity=[config.min_similarity],
-        strong_recipe_score=[config.strong_recipe_score],
-        loop_threshold=[config.loop_threshold],
-        weight_factors=[1.0],
-        weight_categories=[],
-        lam=0.001,
-        precision_floor=0.8,
-    )
+    args = {
+        "min_similarity": [config.min_similarity],
+        "strong_recipe_score": [config.strong_recipe_score],
+        "loop_threshold": [config.loop_threshold],
+        "weight_factors": [1.0],
+        "weight_categories": [],
+        "lam": 0.001,
+        "precision_floor": 0.8,
+    }
     args.update(overrides)
     return tune(config=config, sessions=sessions, **args)
 
@@ -432,18 +424,14 @@ def test_the_recall_floor_refuses_a_point_that_escalates_on_nothing():
     config = base_config()
     sessions = load_sessions(DATASET)
 
-    unguarded = _tiny_tune(
-        config, sessions, loop_threshold=[4], recall_floor=0.0
-    )
+    unguarded = _tiny_tune(config, sessions, loop_threshold=[4], recall_floor=0.0)
     assert unguarded["points"][0]["eligible"] is True
     # Nothing was escalated, so nothing was escalated wrongly: the precision
     # floor has nothing to refuse, and says so.
     assert unguarded["points"][0]["escalation_precision"] == 1.0
     assert unguarded["points"][0]["escalation_recall"] == 0.0
 
-    guarded = _tiny_tune(
-        config, sessions, loop_threshold=[4], recall_floor=0.5
-    )
+    guarded = _tiny_tune(config, sessions, loop_threshold=[4], recall_floor=0.5)
     point = guarded["points"][0]
     assert point["eligible"] is False
     assert "recall" in point["refused_reason"]
@@ -532,9 +520,12 @@ def test_the_parser_defaults_to_no_recall_floor():
     parser = build_parser()
     args = parser.parse_args(["--dataset", "x.json"])
     assert args.recall_floor == 0.0
-    assert parser.parse_args(
-        ["--dataset", "x.json", "--recall-floor", "0.75"]
-    ).recall_floor == 0.75
+    assert (
+        parser.parse_args(
+            ["--dataset", "x.json", "--recall-floor", "0.75"]
+        ).recall_floor
+        == 0.75
+    )
 
 
 # ------------------------------------------------- the Bayesian search ------
@@ -607,6 +598,7 @@ def test_the_bayesian_search_spends_the_budget_and_is_deterministic():
         for left, right in zip(
             [dict(point) for point in first["points"]],
             [dict(point) for point in again["points"]],
+            strict=True,
         )
     )
     # A different seed proposes a different walk of the same space.
@@ -664,8 +656,8 @@ def test_the_write_policy_flag_writes_a_proposal_the_layer_never_reads(tmp_path)
     when asked: a tool that edits the policy it measured against has answered
     its own question.
     """
-    config = base_config()
-    sessions = load_sessions(DATASET)
+    base_config()
+    load_sessions(DATASET)
     out = tmp_path / "report.json"
     code = tune_main(
         [

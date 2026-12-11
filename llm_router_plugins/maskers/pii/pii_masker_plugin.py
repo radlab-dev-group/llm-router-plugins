@@ -1,15 +1,13 @@
 """ """
 
-import os
 import logging
+import os
 from typing import Optional
 
-from llm_router_plugins.constants import _DontChangeMe
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
 from llm_router_plugins.maskers.maskers_http_base import HttpMaskersBase
 
-PII_MASKER_HOST = str(
-    os.environ.get(f"{_DontChangeMe.MAIN_ENV_PREFIX}MASKER_PII_HOST", "")
-)
+PII_MASKER_HOST = str(os.environ.get(f"{MAIN_ENV_PREFIX}MASKER_PII_HOST", ""))
 
 
 class PiiMaskerPlugin(HttpMaskersBase):
@@ -22,7 +20,7 @@ class PiiMaskerPlugin(HttpMaskersBase):
         if not len(PII_MASKER_HOST):
             raise RuntimeError(
                 f"When you are using `{self.name}` plugin, you must provide a "
-                f"host with model, {_DontChangeMe.MAIN_ENV_PREFIX}MASKER_PII_HOST "
+                f"host with model, {MAIN_ENV_PREFIX}MASKER_PII_HOST "
                 f"must be set to valid host."
             )
 

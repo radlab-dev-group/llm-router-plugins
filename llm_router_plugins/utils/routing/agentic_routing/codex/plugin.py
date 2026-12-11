@@ -34,7 +34,6 @@ Example
 """
 
 import logging
-
 from dataclasses import replace
 from typing import Any, Dict, Optional
 
@@ -251,9 +250,12 @@ class CodexRoutingPlugin(PluginInterface):
             )
             return payload
 
-        if self._memory is None and self._memory_status is not None:
-            if self._memory_status.state != "disabled":
-                decision = replace(decision, memory=self._memory_status)
+        if (
+            self._memory is None
+            and self._memory_status is not None
+            and self._memory_status.state != "disabled"
+        ):
+            decision = replace(decision, memory=self._memory_status)
 
         mode = self._config.mode_by_name.get(decision.mode)
         if mode is None:

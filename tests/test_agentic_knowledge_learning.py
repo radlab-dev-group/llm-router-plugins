@@ -11,13 +11,10 @@ import json
 import math
 import random
 import time
-
-from dataclasses import replace
-
+from dataclasses import FrozenInstanceError, replace
+from typing import Optional
 
 import pytest
-
-from typing import Optional
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     FEATURE_NAMES,
@@ -30,13 +27,13 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     LearningPolicy,
     ModelSnapshot,
     SourceBandit,
+    _credit_kind,
+    _split,
     load_snapshot,
     publish_snapshot,
     rollback_snapshot,
     snapshot_history,
     train_ranker,
-    _credit_kind,
-    _split,
 )
 
 
@@ -143,7 +140,7 @@ def corpus(count: int, signal: bool, seed: int = 7) -> list:
     rng = random.Random(seed)
     label_rng = random.Random(seed + 1000)
     features_rows = []
-    for index in range(count):
+    for _ in range(count):
         matched = rng.random() < 0.5
         score = rng.random()
         rank = rng.randrange(5)
@@ -151,13 +148,11 @@ def corpus(count: int, signal: bool, seed: int = 7) -> list:
     if signal:
         labels = [1.0 if matched else -1.0 for matched, _, _ in features_rows]
     else:
-        labels = [
-            1.0 if label_rng.random() < 0.5 else -1.0 for _ in features_rows
-        ]
+        labels = [1.0 if label_rng.random() < 0.5 else -1.0 for _ in features_rows]
         label_rng.shuffle(labels)
     rows = []
     for index, ((matched, score, rank), label) in enumerate(
-        zip(features_rows, labels)
+        zip(features_rows, labels, strict=True)
     ):
         rows.append(
             FeedbackSample(
@@ -448,9 +443,7 @@ def test_ranker_exploration_moves_a_wide_posterior_more_than_a_narrow_one():
     features = CandidateFeatures(signature_match=True, score=0.7)
     assert small.std(features) > large.std(features)
 
-    drawn = {
-        small.multiplier(features, explore=True) for _ in range(40)
-    }
+    drawn = {small.multiplier(features, explore=True) for _ in range(40)}
     assert len(drawn) > 1  # a wide posterior is actually sampled
 
 
@@ -559,10 +552,16 @@ def test_publishing_keeps_the_snapshots_it_replaced():
     client = FakeRedis()
     config = LearningConfig(enabled=True, min_samples=10)
     first = train_ranker(
-        corpus(40, signal=True, seed=21), "repo", config=config, rng=random.Random(21)
+        corpus(40, signal=True, seed=21),
+        "repo",
+        config=config,
+        rng=random.Random(21),
     )[0]
     second = train_ranker(
-        corpus(60, signal=True, seed=22), "repo", config=config, rng=random.Random(22)
+        corpus(60, signal=True, seed=22),
+        "repo",
+        config=config,
+        rng=random.Random(22),
     )[0]
     publish_snapshot(client, first, key_prefix=config.key_prefix)
     publish_snapshot(client, second, key_prefix=config.key_prefix)
@@ -573,7 +572,10 @@ def test_publishing_keeps_the_snapshots_it_replaced():
     # A third publish retires the second behind the first, and the cap has not
     # been reached, so both are still there in the order they retired.
     third = train_ranker(
-        corpus(80, signal=True, seed=23), "repo", config=config, rng=random.Random(23)
+        corpus(80, signal=True, seed=23),
+        "repo",
+        config=config,
+        rng=random.Random(23),
     )[0]
     publish_snapshot(client, third, key_prefix=config.key_prefix)
     history = snapshot_history(client, "repo", key_prefix=config.key_prefix)
@@ -623,7 +625,10 @@ def test_republishing_the_same_fit_does_not_eat_two_slots():
     client = FakeRedis()
     config = LearningConfig(enabled=True, min_samples=10)
     snapshot = train_ranker(
-        corpus(40, signal=True, seed=41), "repo", config=config, rng=random.Random(41)
+        corpus(40, signal=True, seed=41),
+        "repo",
+        config=config,
+        rng=random.Random(41),
     )[0]
     publish_snapshot(client, snapshot, key_prefix=config.key_prefix, history_size=4)
     # The first publish retires the empty live key: nothing was serving, so
@@ -636,7 +641,10 @@ def test_republishing_the_same_fit_does_not_eat_two_slots():
     assert snapshot_history(client, "repo", key_prefix=config.key_prefix) == []
     # A different fit retires this one, exactly once.
     other = train_ranker(
-        corpus(60, signal=True, seed=42), "repo", config=config, rng=random.Random(42)
+        corpus(60, signal=True, seed=42),
+        "repo",
+        config=config,
+        rng=random.Random(42),
     )[0]
     publish_snapshot(client, other, key_prefix=config.key_prefix, history_size=4)
     assert [
@@ -651,7 +659,10 @@ def test_history_size_zero_is_the_layer_before_history_existed():
     publish_snapshot(
         client,
         train_ranker(
-            corpus(40, signal=True, seed=51), "repo", config=config, rng=random.Random(51)
+            corpus(40, signal=True, seed=51),
+            "repo",
+            config=config,
+            rng=random.Random(51),
         )[0],
         key_prefix=config.key_prefix,
         history_size=0,
@@ -659,7 +670,10 @@ def test_history_size_zero_is_the_layer_before_history_existed():
     publish_snapshot(
         client,
         train_ranker(
-            corpus(50, signal=True, seed=52), "repo", config=config, rng=random.Random(52)
+            corpus(50, signal=True, seed=52),
+            "repo",
+            config=config,
+            rng=random.Random(52),
         )[0],
         key_prefix=config.key_prefix,
         history_size=0,
@@ -671,10 +685,16 @@ def test_a_rollback_puts_the_asked_snapshot_back_in_force():
     client = FakeRedis()
     config = LearningConfig(enabled=True, min_samples=10)
     first = train_ranker(
-        corpus(40, signal=True, seed=61), "repo", config=config, rng=random.Random(61)
+        corpus(40, signal=True, seed=61),
+        "repo",
+        config=config,
+        rng=random.Random(61),
     )[0]
     second = train_ranker(
-        corpus(60, signal=True, seed=62), "repo", config=config, rng=random.Random(62)
+        corpus(60, signal=True, seed=62),
+        "repo",
+        config=config,
+        rng=random.Random(62),
     )[0]
     publish_snapshot(client, first, key_prefix=config.key_prefix)
     publish_snapshot(client, second, key_prefix=config.key_prefix)
@@ -697,7 +717,10 @@ def test_a_rollback_refuses_a_model_that_was_never_published():
     publish_snapshot(
         client,
         train_ranker(
-            corpus(40, signal=True, seed=71), "repo", config=config, rng=random.Random(71)
+            corpus(40, signal=True, seed=71),
+            "repo",
+            config=config,
+            rng=random.Random(71),
         )[0],
         key_prefix=config.key_prefix,
     )
@@ -715,13 +738,19 @@ def test_a_history_row_this_build_cannot_read_is_dropped_not_served():
     client = FakeRedis()
     config = LearningConfig(enabled=True, min_samples=10)
     snapshot = train_ranker(
-        corpus(40, signal=True, seed=81), "repo", config=config, rng=random.Random(81)
+        corpus(40, signal=True, seed=81),
+        "repo",
+        config=config,
+        rng=random.Random(81),
     )[0]
     publish_snapshot(client, snapshot, key_prefix=config.key_prefix)
     publish_snapshot(
         client,
         train_ranker(
-            corpus(60, signal=True, seed=82), "repo", config=config, rng=random.Random(82)
+            corpus(60, signal=True, seed=82),
+            "repo",
+            config=config,
+            rng=random.Random(82),
         )[0],
         key_prefix=config.key_prefix,
     )
@@ -755,7 +784,10 @@ def test_a_client_that_fails_to_take_the_history_still_publishes():
     client = _NoRoomForHistory()
     config = LearningConfig(enabled=True, min_samples=10)
     snapshot = train_ranker(
-        corpus(40, signal=True, seed=91), "repo", config=config, rng=random.Random(91)
+        corpus(40, signal=True, seed=91),
+        "repo",
+        config=config,
+        rng=random.Random(91),
     )[0]
     assert publish_snapshot(client, snapshot, key_prefix=config.key_prefix) is True
     assert load_snapshot(client, "repo", config=config).model_id == snapshot.model_id
@@ -1004,7 +1036,7 @@ def test_snapshot_type_is_exported_and_immutable():
         ranker=ContextRanker(),
     )
     assert snapshot.neutral is True
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         snapshot.scope = "other"  # type: ignore[misc]
 
 
@@ -1070,14 +1102,16 @@ def test_split_is_reproducible_from_the_seed():
     ]
     first = _split(samples, 0.3, random.Random(42))
     second = _split(samples, 0.3, random.Random(42))
-    assert [s.document_name for s in first[0]] == [s.document_name for s in second[0]]
-    assert [s.document_name for s in first[1]] == [s.document_name for s in second[1]]
+    assert [s.document_name for s in first[0]] == [
+        s.document_name for s in second[0]
+    ]
+    assert [s.document_name for s in first[1]] == [
+        s.document_name for s in second[1]
+    ]
 
 
 def test_split_with_no_holdout_keeps_everything_for_training():
-    samples = [
-        _graded("repo", f"s{i}", "g1", f"doc{i}", 1.0) for i in range(10)
-    ]
+    samples = [_graded("repo", f"s{i}", "g1", f"doc{i}", 1.0) for i in range(10)]
     train, holdout = _split(samples, 0.0, random.Random(3))
     assert len(train) == 10
     assert holdout == []
@@ -1114,7 +1148,10 @@ def test_a_coarse_label_trains_a_weaker_weight_than_a_verdict():
     # should grow, and it should grow more when the labels are verdicts.
     strong = [
         _graded(
-            "repo", f"s{i}", "g1", f"doc{i}",
+            "repo",
+            f"s{i}",
+            "g1",
+            f"doc{i}",
             label=1.0 if i % 2 else -1.0,
             score=0.9 if i % 2 else 0.1,
         )
@@ -1141,7 +1178,10 @@ def _corpus(count: int, label_kind: str = "counterfactual"):
         positive = i % 2 == 0
         samples.append(
             _graded(
-                "repo", f"s{i}", "g1", f"doc{i}",
+                "repo",
+                f"s{i}",
+                "g1",
+                f"doc{i}",
                 label=1.0 if positive else -1.0,
                 score=0.9 if positive else 0.1,
                 label_kind=label_kind,
@@ -1153,12 +1193,14 @@ def _corpus(count: int, label_kind: str = "counterfactual"):
 def test_a_corpus_of_only_coarse_labels_is_refused_for_thin_evidence():
     """A thousand weak labels are not a thousand observations."""
     samples = _corpus(250, label_kind="coarse")
-    config = LearningConfig(
-        min_samples=200, min_evidence=150.0, min_holdout_auc=0.6
-    )
+    config = LearningConfig(min_samples=200, min_evidence=150.0, min_holdout_auc=0.6)
     _snapshot, report = train_ranker(
-        samples, "repo", config=config, holdout_fraction=0.2,
-        rng=random.Random(7), now=1.0,
+        samples,
+        "repo",
+        config=config,
+        holdout_fraction=0.2,
+        rng=random.Random(7),
+        now=1.0,
     )
     assert report["labelled"] >= 200
     assert report["evidence"] == pytest.approx(125.0, abs=2.0)
@@ -1168,12 +1210,14 @@ def test_a_corpus_of_only_coarse_labels_is_refused_for_thin_evidence():
 
 def test_the_same_corpus_of_verdicts_clears_the_gate():
     samples = _corpus(250, label_kind="counterfactual")
-    config = LearningConfig(
-        min_samples=200, min_evidence=250.0, min_holdout_auc=0.6
-    )
+    config = LearningConfig(min_samples=200, min_evidence=250.0, min_holdout_auc=0.6)
     snapshot, report = train_ranker(
-        samples, "repo", config=config, holdout_fraction=0.2,
-        rng=random.Random(7), now=1.0,
+        samples,
+        "repo",
+        config=config,
+        holdout_fraction=0.2,
+        rng=random.Random(7),
+        now=1.0,
     )
     assert report.get("accepted"), report
     assert snapshot.ranker.trained
@@ -1186,12 +1230,14 @@ def test_evidence_counts_a_mix_of_kinds():
         replace(s, label_kind="coarse") if i % 2 else s
         for i, s in enumerate(samples)
     ]
-    config = LearningConfig(
-        min_samples=200, min_evidence=10.0, min_holdout_auc=0.6
-    )
+    config = LearningConfig(min_samples=200, min_evidence=10.0, min_holdout_auc=0.6)
     _snapshot, report = train_ranker(
-        mixed, "repo", config=config, holdout_fraction=0.2,
-        rng=random.Random(3), now=1.0,
+        mixed,
+        "repo",
+        config=config,
+        holdout_fraction=0.2,
+        rng=random.Random(3),
+        now=1.0,
     )
     assert report["labelled"] == 200
     assert report["evidence"] == pytest.approx(150.0, abs=1.5)
@@ -1208,8 +1254,11 @@ def test_source_bandit_moves_the_multiplier():
     config = LearningConfig(enabled=True, min_observations=1)
     policy = LearningPolicy(config=config, rng=random.Random(17))
     feat = CandidateFeatures(
-        kind="recipe", mode="plan", score=0.8,
-        size_chars=120, budget_chars=1000,
+        kind="recipe",
+        mode="plan",
+        score=0.8,
+        size_chars=120,
+        budget_chars=1000,
     )
     # Before any history the arm returns the default.
     mult_before, _ = policy.multiplier_for(feat)
@@ -1247,7 +1296,7 @@ def test_arms_are_copied_into_the_published_snapshot():
     feat = CandidateFeatures(kind="recipe", mode="plan", score=0.9)
     # The request path feeds the bandit.
     bandit = SourceBandit(config=config, rng=random.Random(19))
-    for i in range(10):
+    for _i in range(10):
         bandit.observe("plan", "recipe", 1.0, chars=300)
     # The learner fits and publishes, copying the arms.
     samples = [
@@ -1272,6 +1321,7 @@ def test_the_arms_flag_prints_the_bandit_state():
     from llm_router_plugins.cli.plugins.utils.agentic_knowledge.learner import (
         Learner,
     )
+
     store = FakeRedis()
     config = LearningConfig(enabled=True)
     learner = Learner(config=config, client=store, rng=random.Random(20))
@@ -1397,7 +1447,6 @@ def test_a_greedy_ranking_leaves_the_verdict_greedy():
 def test_a_later_greedy_ranking_does_not_downgrade_an_explored_one():
     """One draw in a generation makes the generation an exploring one."""
     policy = LearningPolicy(config=LearningConfig(enabled=True, explore_rate=1.0))
-    features = CandidateFeatures(kind="recipe", mode="debug", score=0.7)
     policy._remember_exploration("recipe:20260101:a", True)
     policy._remember_exploration("recipe:20260101:a", False)
     assert policy._ranked_exploration.get("recipe:20260101:a") is True
@@ -1408,6 +1457,7 @@ def test_the_exploration_ledger_is_bounded():
     from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
         _RANKED_EXPLORATION_LIMIT,
     )
+
     policy = LearningPolicy(config=LearningConfig(enabled=True, explore_rate=1.0))
     for index in range(1000):
         policy._remember_exploration(f"recipe:20260101:{index}", True)
@@ -1442,6 +1492,7 @@ def test_a_pass_lock_keeps_the_second_pass_out():
         acquire_pass_lock,
         release_pass_lock,
     )
+
     client = FakeRedis()
     first = acquire_pass_lock(client, "agentic-kb", ttl_seconds=60.0)
     second = acquire_pass_lock(client, "agentic-kb", ttl_seconds=60.0)
@@ -1458,6 +1509,7 @@ def test_release_returns_the_lock_only_when_it_is_still_ours():
         acquire_pass_lock,
         release_pass_lock,
     )
+
     client = FakeRedis()
     first = acquire_pass_lock(client, "agentic-kb", ttl_seconds=60.0)
     # The ttl expired while the first pass was still running, and the next
@@ -1475,6 +1527,7 @@ def test_a_store_that_cannot_answer_is_a_lock_somebody_holds():
         acquire_pass_lock,
         release_pass_lock,
     )
+
     client = BrokenRedis()
     assert acquire_pass_lock(client, "agentic-kb") == ""
     # Releasing a token into a broken store fails without a stack trace:
@@ -1488,6 +1541,7 @@ def test_a_pass_without_a_store_is_its_own_lock():
         acquire_pass_lock,
         release_pass_lock,
     )
+
     token = acquire_pass_lock(None, "agentic-kb")
     assert token == "in-process"
     assert release_pass_lock(None, "agentic-kb", token) is True
@@ -1498,6 +1552,7 @@ def test_force_is_the_only_key_that_opens_a_held_lock():
         acquire_pass_lock,
         release_pass_lock,
     )
+
     client = FakeRedis()
     first = acquire_pass_lock(client, "agentic-kb", ttl_seconds=60.0)
     # The ordinary ask is still refused while the lock is held.
@@ -1544,7 +1599,7 @@ def test_the_interactions_and_the_state_the_document_sits_in_reach_the_vector():
     both halves must name the class, and neither may name it differently.
     """
     plain = CandidateFeatures(kind="recipe", mode="debug", score=0.5)
-    indexed = {name: value for name, value in zip(FEATURE_NAMES, plain.vector())}
+    indexed = dict(zip(FEATURE_NAMES, plain.vector(), strict=True))
     assert indexed["score_x_path"] == 0.0
     assert indexed["sig_x_cmd"] == 0.0
     assert indexed["agent_loop_level"] == 0.0
@@ -1566,7 +1621,7 @@ def test_the_interactions_and_the_state_the_document_sits_in_reach_the_vector():
         error_class="KeyError",
         doc_error_class="keyerror",
     )
-    indexed = dict(zip(FEATURE_NAMES, met.vector()))
+    indexed = dict(zip(FEATURE_NAMES, met.vector(), strict=True))
     assert indexed["score_x_path"] == pytest.approx(0.5)
     assert indexed["sig_x_cmd"] == 1.0
     assert indexed["agent_loop_level"] == 1.0
@@ -1577,7 +1632,7 @@ def test_the_interactions_and_the_state_the_document_sits_in_reach_the_vector():
     # still the class, and one side naming none is no match at all.
     assert indexed["error_class_match"] == 1.0
     missing = replace(met, error_class="")
-    indexed = dict(zip(FEATURE_NAMES, missing.vector()))
+    indexed = dict(zip(FEATURE_NAMES, missing.vector(), strict=True))
     assert indexed["error_class_match"] == 0.0
 
 
@@ -1815,9 +1870,10 @@ def test_the_meta_prior_needs_the_scopes_it_claims():
     # mean is over the models that moved.
     neutral = model([0.0] * 22, "d")
     assert neutral.neutral is True
-    assert compute_meta_prior(
-        [a, b, model([0.5] * 22, "c"), neutral], min_scopes=3
-    ) == mean
+    assert (
+        compute_meta_prior([a, b, model([0.5] * 22, "c"), neutral], min_scopes=3)
+        == mean
+    )
 
 
 def test_the_meta_prior_keeps_what_the_other_repositories_agreed_on():

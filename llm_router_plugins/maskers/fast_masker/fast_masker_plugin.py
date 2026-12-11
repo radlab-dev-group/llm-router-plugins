@@ -22,10 +22,10 @@ The plugin:
 """
 
 import logging
-from typing import Dict, Optional, Tuple, Any
+from typing import Any, Dict, Optional, Tuple
 
-from llm_router_plugins.plugin_interface import PluginInterface
 from llm_router_plugins.maskers.fast_masker.core import FastMasker
+from llm_router_plugins.plugin_interface import PluginInterface
 
 
 class FastMaskerPlugin(PluginInterface):

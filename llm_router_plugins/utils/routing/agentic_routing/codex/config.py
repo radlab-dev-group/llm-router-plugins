@@ -43,9 +43,8 @@ JSON structure::
 import logging
 import math
 import os
-import re
 import pathlib
-
+import re
 from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar, Dict, List, Optional, Tuple
 
@@ -61,7 +60,6 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
     memory_config_from_raw,
     validate_connection,
 )
-from llm_router_plugins.utils.routing.constants import AGENTIC_CODEX_ROUTING_PREFIX
 from llm_router_plugins.utils.routing.common import (
     RoutingConfigBase,
     env_bool,
@@ -69,6 +67,7 @@ from llm_router_plugins.utils.routing.common import (
     env_int,
     resolve_persist_dir,
 )
+from llm_router_plugins.utils.routing.constants import AGENTIC_CODEX_ROUTING_PREFIX
 from llm_router_plugins.utils.routing.target import RoutingTarget
 
 # Re-exported for convenience — ``RoutingTarget`` is a shared routing concept

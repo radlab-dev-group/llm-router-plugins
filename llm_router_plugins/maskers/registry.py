@@ -17,12 +17,14 @@ they are actually requested, while keeping a single source of truth for
 available plugins.
 """
 
+from typing import Any, Dict, Optional
+
 from llm_router_plugins.maskers.fast_masker.fast_masker_plugin import (
     FastMaskerPlugin,
 )
 from llm_router_plugins.maskers.pii.pii_masker_plugin import (
-    PiiMaskerPlugin,
     PII_MASKER_HOST,
+    PiiMaskerPlugin,
 )
 
 MAIN_MASKERS_REGISTRY = {
@@ -30,10 +32,10 @@ MAIN_MASKERS_REGISTRY = {
     PiiMaskerPlugin.name: PiiMaskerPlugin,
 }
 
-MASKERS_HOSTS_DEFINITION = {
+MASKERS_HOSTS_DEFINITION: Dict[str, Optional[str]] = {
     # Fast Masker is available as a module, not as a service
     FastMaskerPlugin.name: None,
     PiiMaskerPlugin.name: PII_MASKER_HOST,
 }
 
-MASKERS_REGISTRY_SESSION = {}
+MASKERS_REGISTRY_SESSION: Dict[str, Any] = {}

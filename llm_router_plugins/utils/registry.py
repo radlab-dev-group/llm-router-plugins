@@ -2,6 +2,8 @@
 Central registry for util plugins.
 """
 
+from typing import Any, Dict, Optional
+
 from llm_router_plugins.utils.knowledge.agentic_knowledge import (
     AgenticKnowledgePlugin,
 )
@@ -28,7 +30,7 @@ MAIN_UTILS_REGISTRY = {
     SemanticBiEncoderRoutingPlugin.name: SemanticBiEncoderRoutingPlugin,
 }
 
-UTILS_HOSTS_DEFINITION = {}
+UTILS_HOSTS_DEFINITION: Dict[str, Optional[str]] = {}
 
 # Runtime session cache – filled by the registrator.
-UTILS_REGISTRY_SESSION = {}
+UTILS_REGISTRY_SESSION: Dict[str, Any] = {}

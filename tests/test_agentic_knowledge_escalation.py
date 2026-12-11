@@ -7,14 +7,9 @@ signal and the mode policy.  It must be deterministic and safe to apply: an
 action other than escalate leaves the model alone.
 """
 
-import sys
-import pathlib
 from dataclasses import replace
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import knowledge_config
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
@@ -33,13 +28,13 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.escalation import (
 
 
 def turn(**overrides):
-    base = dict(
-        agent="codex",
-        scope="webapp",
-        mode="debug",
-        routing_source="phase",
-        model="small-model",
-    )
+    base = {
+        "agent": "codex",
+        "scope": "webapp",
+        "mode": "debug",
+        "routing_source": "phase",
+        "model": "small-model",
+    }
     base.update(overrides)
     return AgentTurn(**base)
 

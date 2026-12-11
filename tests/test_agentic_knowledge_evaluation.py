@@ -6,12 +6,9 @@ never see a document mined from its own turn or a later one — "would have
 helped" must not quietly mean "already knew the answer".
 """
 
-import sys
-import pathlib
 import copy
+import pathlib
 import random
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from agentic_knowledge_support import knowledge_config
 
@@ -136,21 +133,18 @@ def test_the_synthetic_scenarios_mine_the_kinds_the_read_path_needs():
     serves, so they are asserted here, where they can fail.
     """
     from agentic_knowledge_support import (
-        fix_then_procedure_items,
-        procedure_items,
-        recipe_items,
-        heredoc_recipe_items,
-        codex_payload,
-        base_items,
+        FAILING,
         _command,
         _command_output,
         _patch,
-        FAILING,
+        base_items,
+        codex_payload,
+        fix_then_procedure_items,
+        heredoc_recipe_items,
+        procedure_items,
+        recipe_items,
     )
 
-    from llm_router_plugins.utils.knowledge.agentic_knowledge.miner import (
-        EpisodeMiner,
-    )
     from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.codex import (
         CodexAgentAdapter,
     )
@@ -158,6 +152,9 @@ def test_the_synthetic_scenarios_mine_the_kinds_the_read_path_needs():
         KIND_DEADEND,
         KIND_PLAYBOOK,
         KIND_RECIPE,
+    )
+    from llm_router_plugins.utils.knowledge.agentic_knowledge.miner import (
+        EpisodeMiner,
     )
 
     miner = EpisodeMiner()
@@ -248,7 +245,9 @@ def _learned_sessions(sessions=8, turns=6, hits_every=2, scope="oneproj"):
             if loop and index >= 1:
                 entry["saved_by"] = f"s{session_index}-t0"
             session_turns.append(entry)
-        built.append({"id": f"s{session_index}", "scope": scope, "turns": session_turns})
+        built.append(
+            {"id": f"s{session_index}", "scope": scope, "turns": session_turns}
+        )
     return built
 
 

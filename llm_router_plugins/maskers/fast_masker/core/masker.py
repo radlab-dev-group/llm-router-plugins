@@ -12,72 +12,71 @@ exposes a default rule set (``ALL_MASKER_RULES``) that can be overridden
 by supplying a custom list to the constructor.
 """
 
-import re
 import datetime
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
 import pandas as pd
 
-from typing import List, Tuple, Dict, Optional
-
-from llm_router_plugins.maskers.payload_interface import MaskerPayloadTraveler
-
 from llm_router_plugins.maskers.fast_masker.core.rule_interface import MaskerRuleI
+from llm_router_plugins.maskers.fast_masker.rules.bank_account_rule import (
+    BankAccountRule,
+)
 from llm_router_plugins.maskers.fast_masker.rules.car_plate_rule import (
     CarPlateRule,
 )
-from llm_router_plugins.maskers.fast_masker.rules.email_rule import EmailRule
-from llm_router_plugins.maskers.fast_masker.rules.url_rule import UrlRule
-from llm_router_plugins.maskers.fast_masker.rules.ip_rule import IpRule
-from llm_router_plugins.maskers.fast_masker.rules.pesel_tagged_rule import (
-    PeselTaggedRule,
-)
-from llm_router_plugins.maskers.fast_masker.rules.pesel_rule import PeselRule
-from llm_router_plugins.maskers.fast_masker.rules.nip_rule import NipRule
-from llm_router_plugins.maskers.fast_masker.rules.krs_rule import KrsRule
-from llm_router_plugins.maskers.fast_masker.rules.regon_rule import RegonRule
-from llm_router_plugins.maskers.fast_masker.rules.date_word_rule import (
-    DateWordRule,
+from llm_router_plugins.maskers.fast_masker.rules.credit_card_rule import (
+    CreditCardRule,
 )
 from llm_router_plugins.maskers.fast_masker.rules.date_number_rule import (
     DateNumberRule,
 )
-from llm_router_plugins.maskers.fast_masker.rules.time_rule import TimeRule
-from llm_router_plugins.maskers.fast_masker.rules.money_rule import MoneyRule
-from llm_router_plugins.maskers.fast_masker.rules.vin_rule import VinRule
-from llm_router_plugins.maskers.fast_masker.rules.postal_code_rule import (
-    PostalCodeRule,
+from llm_router_plugins.maskers.fast_masker.rules.date_word_rule import (
+    DateWordRule,
 )
+from llm_router_plugins.maskers.fast_masker.rules.email_rule import EmailRule
+from llm_router_plugins.maskers.fast_masker.rules.eu_vat_rule import EuVatRule
+from llm_router_plugins.maskers.fast_masker.rules.health_id_rule import HealthIdRule
+from llm_router_plugins.maskers.fast_masker.rules.id_card_rule import IdCardRule
+from llm_router_plugins.maskers.fast_masker.rules.invoice_number_rule import (
+    InvoiceNumberRule,
+)
+from llm_router_plugins.maskers.fast_masker.rules.ip_rule import IpRule
+from llm_router_plugins.maskers.fast_masker.rules.jwt_rule import JwtRule
+from llm_router_plugins.maskers.fast_masker.rules.krs_rule import KrsRule
+from llm_router_plugins.maskers.fast_masker.rules.mac_address_rule import (
+    MacAddressRule,
+)
+from llm_router_plugins.maskers.fast_masker.rules.money_rule import MoneyRule
+from llm_router_plugins.maskers.fast_masker.rules.nip_rule import NipRule
 from llm_router_plugins.maskers.fast_masker.rules.nrb_rule import NrbRule
-from llm_router_plugins.maskers.fast_masker.rules.bank_account_rule import (
-    BankAccountRule,
+from llm_router_plugins.maskers.fast_masker.rules.order_number_rule import (
+    OrderNumberRule,
+)
+from llm_router_plugins.maskers.fast_masker.rules.passport_rule import PassportRule
+from llm_router_plugins.maskers.fast_masker.rules.pesel_rule import PeselRule
+from llm_router_plugins.maskers.fast_masker.rules.pesel_tagged_rule import (
+    PeselTaggedRule,
 )
 from llm_router_plugins.maskers.fast_masker.rules.phone_international_rule import (
     PhoneInternationalRule,
 )
 from llm_router_plugins.maskers.fast_masker.rules.phone_rule import PhoneRule
-from llm_router_plugins.maskers.fast_masker.rules.mac_address_rule import (
-    MacAddressRule,
+from llm_router_plugins.maskers.fast_masker.rules.postal_code_rule import (
+    PostalCodeRule,
 )
-from llm_router_plugins.maskers.fast_masker.rules.credit_card_rule import (
-    CreditCardRule,
-)
-from llm_router_plugins.maskers.fast_masker.rules.passport_rule import PassportRule
-from llm_router_plugins.maskers.fast_masker.rules.id_card_rule import IdCardRule
-from llm_router_plugins.maskers.fast_masker.rules.ssn_rule import SsnRule
-from llm_router_plugins.maskers.fast_masker.rules.health_id_rule import HealthIdRule
+from llm_router_plugins.maskers.fast_masker.rules.regon_rule import RegonRule
+from llm_router_plugins.maskers.fast_masker.rules.sim_card_rule import SimCardRule
+from llm_router_plugins.maskers.fast_masker.rules.social_id_rule import SocialIdRule
 from llm_router_plugins.maskers.fast_masker.rules.ssl_cert_rule import SslCertRule
-from llm_router_plugins.maskers.fast_masker.rules.jwt_rule import JwtRule
-from llm_router_plugins.maskers.fast_masker.rules.invoice_number_rule import (
-    InvoiceNumberRule,
-)
-from llm_router_plugins.maskers.fast_masker.rules.order_number_rule import (
-    OrderNumberRule,
-)
+from llm_router_plugins.maskers.fast_masker.rules.ssn_rule import SsnRule
+from llm_router_plugins.maskers.fast_masker.rules.time_rule import TimeRule
 from llm_router_plugins.maskers.fast_masker.rules.transaction_ref_rule import (
     TransactionRefRule,
 )
-from llm_router_plugins.maskers.fast_masker.rules.sim_card_rule import SimCardRule
-from llm_router_plugins.maskers.fast_masker.rules.social_id_rule import SocialIdRule
-from llm_router_plugins.maskers.fast_masker.rules.eu_vat_rule import EuVatRule
+from llm_router_plugins.maskers.fast_masker.rules.url_rule import UrlRule
+from llm_router_plugins.maskers.fast_masker.rules.vin_rule import VinRule
+from llm_router_plugins.maskers.payload_interface import MaskerPayloadTraveler
 
 
 class FastMasker(MaskerPayloadTraveler):
@@ -196,10 +195,10 @@ class FastMasker(MaskerPayloadTraveler):
         None
         """
         self.rules = rules or self._get_rules()
-        self.mapping = {}  # original -> pseudo
-        self.reverse_mapping = {}  # pseudo -> original
+        self.mapping: Dict[str, str] = {}  # original -> pseudo
+        self.reverse_mapping: Dict[str, str] = {}  # pseudo -> original
 
-    def _get_pseudo(self, value: str, tag_type: str = None) -> str:
+    def _get_pseudo(self, value: str, tag_type: Optional[str] = None) -> str:
         """
         Generate or return a pseudonym for *value*.
 
@@ -275,7 +274,7 @@ class FastMasker(MaskerPayloadTraveler):
             return text, {}
 
         result = text
-        all_mappings = []
+        all_mappings: List[Dict[str, Any]] = []
         # List of rules to apply
         for rule in self.rules:
             # We want to avoid masking already masked parts in a larger text.
@@ -286,10 +285,10 @@ class FastMasker(MaskerPayloadTraveler):
             [result, mappings] = rule.apply(result, anonymizer_fn=self._get_pseudo)
             all_mappings.extend(mappings)
 
-        mappings = {}
-        for m in all_mappings:
-            mappings[m["replacement"]] = m["original"]
-        return result, mappings
+        inverse: Dict[str, str] = {}
+        for entry in all_mappings:
+            inverse[entry["replacement"]] = entry["original"]
+        return result, inverse
 
     def _mask_text(self, text: str) -> Tuple[str, Dict]:
         """
@@ -333,7 +332,7 @@ class FastMasker(MaskerPayloadTraveler):
             )
         return pd.DataFrame(data)
 
-    def save_mapping(self, path: str):
+    def save_mapping(self, path: str) -> None:
         """
         Save the current mapping to an Excel file at *path*.
 
@@ -386,7 +385,7 @@ class FastDeanonymizer(MaskerPayloadTraveler):
         self.reverse_map = {}
         self.pattern = None
 
-    def load_mapping(self, path: str):
+    def load_mapping(self, path: str) -> bool:
         """
         Load a pseudonym → original mapping from an Excel file.
 
@@ -441,7 +440,7 @@ class FastDeanonymizer(MaskerPayloadTraveler):
             return text
         return self.pattern.sub(lambda m: self.reverse_map[m.group(0)], text)
 
-    def _mask_text(self, text: str) -> str:
+    def _mask_text(self, text: str) -> Tuple[str, Dict]:
         """
         Implements the :class:`MaskerPayloadTraveler` interface by calling
         :meth:`deanonymize`.
@@ -453,11 +452,12 @@ class FastDeanonymizer(MaskerPayloadTraveler):
 
         Returns
         -------
-        str
-            The de‑anonymized text.
+        Tuple[str, Dict]
+            The de‑anonymized text and an empty mapping, which is the
+            shape the base class hands on to :meth:`mask_payload`.
 
         Raises
         ------
         None
         """
-        return self.deanonymize(text)
+        return self.deanonymize(text), {}

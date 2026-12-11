@@ -43,10 +43,9 @@ has produced no strong signal at all.
 import json
 import re
 import shlex
-
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
-from typing import Dict, List, Optional, Pattern, Tuple
+from typing import Dict, List, Optional, Pattern, Sequence, Tuple
 
 from .payload import CodexActivity
 from .phase_config import STRENGTH_STRONG, STRENGTH_WEAK, CodexPhaseConfig
@@ -58,6 +57,7 @@ __all__ = [
     "EVIDENCE_TEST_FAILURE",
     "STRENGTH_STRONG",
     "STRENGTH_WEAK",
+    "CodexPhaseConfig",
     "PhaseEvidence",
     "collect_phase_evidence",
     "detect_phase_evidence",
@@ -504,7 +504,9 @@ def _split_command(text: str, rules: CodexPhaseConfig) -> Optional[List[List[str
     pipelines: List[List[List[str]]] = [[]]
     stage: List[str] = []
     for token in tokens:
-        if token in _SEQUENCE_OPERATORS or token == "|":
+        # The loop variable is a token of the phase expression and "|" is its
+        # alternation operator, not a credential being compared.
+        if token in _SEQUENCE_OPERATORS or token == "|":  # nosec B105
             if stage:
                 pipelines[-1].append(stage)
                 stage = []
@@ -620,21 +622,24 @@ def _segment_signal(
                 args = args[2:]
             else:
                 break
+    # The mode is carried beside its rule, because a comprehension cannot
+    # narrow one: `rule.mode is not None` in the filter says nothing about
+    # the `rule` that comes out of it.
     matches = [
-        rule
+        (rule, mode)
         for rule in rules.commands
         if rule.executable.fullmatch(executable)
         and tuple(args[: len(rule.args_prefix)]) == rule.args_prefix
-        and rule.mode is not None
+        for mode in (rule.mode,)
+        if mode is not None
     ]
     if not matches:
         return None
-    modes = {rule.mode for rule in matches}
-    if len(modes) != 1:
+    if len({mode for _, mode in matches}) != 1:
         return None
-    rule = next(match for match in matches if match.mode in modes)
+    rule, mode = matches[0]
     return (
-        rule.mode,
+        mode,
         f"{executable} {' '.join(rule.args_prefix)}".strip(),
         rule.strength,
     )
@@ -813,7 +818,9 @@ def _verification_command(text: str, rules: CodexPhaseConfig) -> bool:
     )
 
 
-def _exec_edit_phase(text: str, rules: CodexPhaseConfig):
+def _exec_edit_phase(
+    text: str, rules: CodexPhaseConfig
+) -> Optional[Tuple[str, str, str, Tuple[str, ...]]]:
     """
     Return the edit a shell command makes to a file, when it names one.
 
@@ -1092,10 +1099,11 @@ def _envelope_phase(text: str, rules: CodexPhaseConfig) -> Tuple[Optional[str], 
             paths.append(match[2])
         elif line.startswith("*** Move to: ") and operation == "Update":
             paths.append(line[len("*** Move to: ") :])
-        elif operation == "Add" and line.startswith("+"):
-            continue
-        elif operation == "Update" and (
-            line.startswith((" ", "+", "-", "@@")) or line == "*** End of File"
+        elif (
+            operation == "Add"
+            and line.startswith("+")
+            or operation == "Update"
+            and (line.startswith((" ", "+", "-", "@@")) or line == "*** End of File")
         ):
             continue
         else:
@@ -1400,13 +1408,15 @@ def detect_phase_evidence(
     return _dominant_recent(pool, max(1, rules.evidence_window))
 
 
-def _dominant_recent(evidence: List[PhaseEvidence], window: int) -> PhaseEvidence:
+def _dominant_recent(
+    evidence: Sequence[PhaseEvidence], window: int
+) -> PhaseEvidence:
     """
     Return the evidence of the phase dominating the recent end of a turn.
 
     Parameters
     ----------
-    evidence : List[PhaseEvidence]
+    evidence : Sequence[PhaseEvidence]
         Equally strong evidence of one turn, oldest first.
     window : int
         How many of the most recent signals are weighed.
@@ -1564,7 +1574,7 @@ def describe_activity(
         One clause per distinct action, oldest first; empty when nothing is
         describable.
     """
-    named = {}
+    named: Dict[str, PhaseEvidence] = {}
     if rules is not None and rules.enabled:
         for item in collect_phase_evidence(activity, rules):
             if item.call_id:
@@ -1572,13 +1582,13 @@ def describe_activity(
                 # reported as its status, not as a second action.
                 named.setdefault(item.call_id, item)
     clauses: List[str] = []
-    for item in activity:
-        if item.kind != "function_call":
+    for action in activity:
+        if action.kind != "function_call":
             continue
-        evidence = named.get(item.call_id)
-        command_tool = bool(rules is not None and item.name in rules.command_tools)
-        patch_tool = bool(rules is not None and item.name in rules.patch_tools)
-        if item.name and patch_tool:
+        evidence = named.get(action.call_id)
+        command_tool = bool(rules is not None and action.name in rules.command_tools)
+        patch_tool = bool(rules is not None and action.name in rules.patch_tools)
+        if action.name and patch_tool:
             clause = (
                 f"editing files ({evidence.reason})"
                 if evidence is not None
@@ -1587,9 +1597,9 @@ def describe_activity(
         elif evidence is not None and evidence.kind == EVIDENCE_COMMAND:
             clause = f"ran {evidence.reason}"
         elif command_tool:
-            clause = _describe_command(item.text, rules) or f"called {item.name}"
+            clause = _describe_command(action.text, rules) or f"called {action.name}"
         else:
-            clause = f"called {item.name or 'a tool'}"
+            clause = f"called {action.name or 'a tool'}"
         if (
             evidence is not None
             and evidence.completed

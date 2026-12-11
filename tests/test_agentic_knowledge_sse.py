@@ -15,9 +15,6 @@ serves and ``relative_path`` in the unreformatted row.
 import sys
 import time
 import types
-import pathlib
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
     REASON_MEMO,

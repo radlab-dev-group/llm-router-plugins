@@ -10,13 +10,9 @@ Run with:
 import json
 import os
 import pathlib
-import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import pytest
 
-from llm_router_plugins.utils.text_extractor import extract_user_text
 from llm_router_plugins.utils.routing.common import (
     RoutingConfigBase,
     annotate_routing,
@@ -29,6 +25,7 @@ from llm_router_plugins.utils.routing.common import (
     should_route,
 )
 from llm_router_plugins.utils.routing.target import RoutingTarget
+from llm_router_plugins.utils.text_extractor import extract_user_text
 
 _PREFIX = "LLM_ROUTER_ROUTING_TEST_"
 
@@ -348,6 +345,8 @@ class TestTargetContractAndShims:
         )
         from llm_router_plugins.utils.routing.semantic_biencoder.embedder import (
             EmbeddingRouter as ShimEmbeddingRouter,
+        )
+        from llm_router_plugins.utils.routing.semantic_biencoder.embedder import (
             EmbeddingRouterConfig as ShimEmbeddingRouterConfig,
         )
 

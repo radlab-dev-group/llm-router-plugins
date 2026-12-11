@@ -16,9 +16,14 @@ python -m \
     --query "What is LangChain?" --top_n 5
 """
 
-import sys
 import argparse
+import sys
 from pathlib import Path
+from typing import Any
+
+from llm_router_plugins.core.utils import read_files_from_dir
+from llm_router_plugins.utils.rag.engine.langchain import USE_LANGCHAIN_RAG
+from llm_router_plugins.utils.rag.langchain_plugin import LangchainRAGPlugin
 
 # -------------------------------------------------
 # Simple ANSI colour helpers – no external deps needed
@@ -29,31 +34,21 @@ GREEN = "\033[32m"
 YELLOW = "\033[33m"
 MAGENTA = "\033[35m"
 
-# Lazy imports – only needed when the feature is enabled.
-from llm_router_plugins.core.utils import read_files_from_dir  # noqa: E402
-from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401,E402
-    USE_LANGCHAIN_RAG,
-)
-
 if USE_LANGCHAIN_RAG:
     try:
-        from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401,E402
-            LangChainRAG,
-            LANGCHAIN_RAG_COLLECTION,
-            LANGCHAIN_RAG_EMBEDDER,
-            LANGCHAIN_RAG_DEVICE,
-            LANGCHAIN_RAG_CHUNK_SIZE,
+        from langchain_community.vectorstores import FAISS  # noqa: F401
+
+        from llm_router_plugins.utils.rag.engine.langchain import (  # noqa: F401
             LANGCHAIN_RAG_CHUNK_OVERLAP,
-            USE_LANGCHAIN_RAG,
+            LANGCHAIN_RAG_CHUNK_SIZE,
+            LANGCHAIN_RAG_COLLECTION,
+            LANGCHAIN_RAG_DEVICE,
+            LANGCHAIN_RAG_EMBEDDER,
+            LangChainRAG,
         )
-        from langchain_community.vectorstores import FAISS  # noqa: F401,E402
     except Exception as exc:  # pragma: no cover
         sys.stderr.write(f"Failed to import LangChainRAG utilities: {exc}\n")
         sys.exit(1)
-
-    from llm_router_plugins.utils.rag.langchain_plugin import (  # noqa: E402
-        LangchainRAGPlugin,
-    )
 
 
 def _ensure_rag_enabled() -> None:
@@ -79,7 +74,9 @@ def cmd_index(args: argparse.Namespace) -> None:
     plugin.rag.index_texts(texts)
 
 
-def search_and_show_results(plugin, text_as_query, top_n: int = 10):
+def search_and_show_results(
+    plugin: Any, text_as_query: str, top_n: int = 10
+) -> None:
     docs_and_scores = plugin.rag.search(text_as_query, top_n=top_n)
     for i, [doc, score] in enumerate(docs_and_scores, start=1):
         print(f"{CYAN}--- [{score}] Result {i} ---{RESET}")

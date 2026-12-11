@@ -8,11 +8,6 @@ named in a marker, the kinds that carry a whole task quote more than a single
 failure's fix, and every cut leaves a counter behind.
 """
 
-import sys
-import pathlib
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import (
     FAILING,
     GREEN,

@@ -15,31 +15,31 @@ this process only says, with the numbers, what they would earn if changed.
 """
 
 import argparse
+import contextlib
 import json
 import logging
 import pathlib
 import random
 import sys
-
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
-    acquire_pass_lock,
-    compute_meta_prior,
     FeedbackLog,
     FeedbackSample,
     LabelStore,
     LearningConfig,
-    load_meta_prior,
-    release_pass_lock,
-    save_meta_prior,
     SourceBandit,
+    acquire_pass_lock,
+    compute_meta_prior,
+    load_meta_prior,
     load_snapshot,
     publish_snapshot,
+    release_pass_lock,
     rollback_snapshot,
+    save_meta_prior,
     snapshot_history,
     train_ranker,
 )
@@ -49,9 +49,7 @@ __all__ = ["Learner", "main"]
 
 def _load_config(path: Optional[str], logger: Any) -> AgenticKnowledgeConfig:
     """The policy the deployment ships with; the learning section drives us."""
-    config = AgenticKnowledgeConfig.from_file(
-        pathlib.Path(path) if path else None
-    )
+    config = AgenticKnowledgeConfig.from_file(pathlib.Path(path) if path else None)
     config.override_from_env(logger)
     config.validate()
     return config
@@ -79,7 +77,9 @@ class Learner:
         self._stream_key = self._learning.stream_key
         self._client = client
         self._logger = logger
-        self._rng = rng or random.Random()
+        # What this draws is which samples a pass reads, and it is a parameter
+        # so a run can be replayed from a seed; nothing here opens anything.
+        self._rng = rng or random.Random()  # nosec B311
         self._log = FeedbackLog(
             client=client,
             stream_key=self._stream_key,
@@ -200,9 +200,8 @@ class Learner:
         a prior is a statement about what the repositories have taught, and
         this pass has not taught.
         """
-        if (
-            self._client is None
-            or not bool(getattr(self._learning, "meta_prior_enabled", False))
+        if self._client is None or not bool(
+            getattr(self._learning, "meta_prior_enabled", False)
         ):
             return
         minimum = int(getattr(self._learning, "meta_prior_min_scopes", 3))
@@ -232,13 +231,11 @@ class Learner:
         """Remember where this pass stopped, so the next one starts there."""
         if self._client is None or not last_id or last_id == "0-0":
             return
-        try:
+        # A cursor that will not persist means the next pass re-reads what this
+        # one read.  Labels are deduplicated by key, so the corpus is the same;
+        # only the work is repeated, which is not a corruption.
+        with contextlib.suppress(Exception):
             self._client.set(self._cursor_key, last_id)
-        except Exception:
-            # A cursor that will not persist means the next pass re-reads what
-            # this one read.  Labels are deduplicated by key, so the corpus is
-            # the same; only the work is repeated, which is not a corruption.
-            pass
 
     def drain_and_fit(
         self,
@@ -503,9 +500,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _bootstrap_git(
-    config: AgenticKnowledgeConfig, args: Any, logger: Any
-) -> int:
+def _bootstrap_git(config: AgenticKnowledgeConfig, args: Any, logger: Any) -> int:
     """
     Seed a scope from the fix commits its own history already made.
 
@@ -707,9 +702,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         Process exit code: ``0`` when the pass ran, ``1`` when it could not.
     """
     args = build_parser().parse_args(argv)
-    level = getattr(
-        logging, str(args.log_level or "INFO").upper(), logging.INFO
-    )
+    level = getattr(logging, str(args.log_level or "INFO").upper(), logging.INFO)
     logging.basicConfig(
         level=level,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
@@ -732,7 +725,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         config=config,
         client=client,
         logger=logger,
-        rng=random.Random(args.seed),
+        # Seeded from --seed: the same stream under the same seed has to
+        # produce the same pass, which is the opposite of a CSPRNG's job.
+        rng=random.Random(args.seed),  # nosec B311
     )
     # Rollback and history are reads and one copy of a key; neither fits
     # anything, and neither should drain the stream it would then have to
@@ -788,10 +783,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps({"arms": learner.arm_summary()}, sort_keys=True))
         return 0
     if args.show:
-        for scope, report in (result.get("scopes") or {}).items():
+        for scope, _report in (result.get("scopes") or {}).items():
             snapshot = load_snapshot(client, scope, key_prefix=self_prefix)
             if snapshot is not None:
-                print(json.dumps({"scope": scope, "weights": list(snapshot.weights)}))
+                print(
+                    json.dumps(
+                        {"scope": scope, "weights": list(snapshot.ranker.weights)}
+                    )
+                )
     if args.report:
         print(json.dumps(result, sort_keys=True))
     if args.scope is not None:

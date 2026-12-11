@@ -27,15 +27,15 @@ extracted fields.  If any error occurs (network error, unexpected payload,
 missing keys, etc.) the method returns ``{'success': False}``.
 """
 
-import os
 import logging
+import os
 from typing import Optional
 
-from llm_router_plugins.constants import _DontChangeMe
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
 from llm_router_plugins.guardrails.guardrails_base import GuardrailsBase
 
 GUARDRAIL_SOJKA_GUARD_HOST = str(
-    os.environ.get(f"{_DontChangeMe.MAIN_ENV_PREFIX}GUARDRAIL_SOJKA_GUARD_HOST", "")
+    os.environ.get(f"{MAIN_ENV_PREFIX}GUARDRAIL_SOJKA_GUARD_HOST", "")
 )
 
 
@@ -54,7 +54,7 @@ class SojkaGuardPlugin(GuardrailsBase):
             raise RuntimeError(
                 f"When you are using `sojka_guard` plugin, you must provide a "
                 f"host with model, "
-                f"{_DontChangeMe.MAIN_ENV_PREFIX}GUARDRAIL_SOJKA_GUARD_HOST "
+                f"{MAIN_ENV_PREFIX}GUARDRAIL_SOJKA_GUARD_HOST "
                 f"must be set to valid host."
             )
 

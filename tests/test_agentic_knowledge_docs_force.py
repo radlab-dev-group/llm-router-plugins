@@ -2,15 +2,11 @@
 
 import json
 import logging
-import pathlib
-import sys
 
 import pytest
+from agentic_knowledge_support import FakeRedis, knowledge_config, knowledge_event
 from redis.exceptions import ResponseError
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
-from agentic_knowledge_support import FakeRedis, knowledge_config, knowledge_event
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge import docs
 from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
     DocsIndexer,

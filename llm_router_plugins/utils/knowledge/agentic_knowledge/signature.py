@@ -29,9 +29,8 @@ Example
 
 import hashlib
 import re
-
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 __all__ = ["ErrorSignature", "signature_of", "looks_like_failure"]
 
@@ -106,8 +105,9 @@ _ASSERTION_VALUE_RE = re.compile(
     r"(?P<num>\d+)(?![\w.])"
 )
 #: Stands in for one assertion payload while the number sweep runs.  No digit,
-#: no hex, no path, so nothing else in :func:`_normalize` touches it.
-_KEEP_TOKEN = "\x00\x01kept\x01\x00"
+#: no hex, no path, so nothing else in :func:`_normalize` touches it.  The name
+#: ends in TOKEN, which is the only reason bandit reads it as a credential.
+_KEEP_TOKEN = "\x00\x01kept\x01\x00"  # nosec B105
 
 #: Lines that make a report a failure.  Checked against the whole report, so
 #: a green run that merely mentions an ``error handler`` is not one.
@@ -237,13 +237,13 @@ def _core_lines(text: str) -> Tuple[str, ...]:
         chosen.append(stripped)
     if not chosen:
         return ()
-    return tuple(_deduplicated(chosen))[:12]
+    return _deduplicated(tuple(chosen))[:12]
 
 
 def _traceback_core(lines: list, start: int) -> Tuple[str, ...]:
     """Reduce a Python traceback to its call chain and its final exception."""
-    chain = []
-    tail = []
+    chain: List[str] = []
+    tail: List[str] = []
     for line in lines[start + 1 :]:
         match = _FRAME_RE.match(line)
         if match:

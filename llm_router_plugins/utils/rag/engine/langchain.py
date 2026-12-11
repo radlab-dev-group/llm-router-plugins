@@ -16,42 +16,44 @@ python -m \
 
 import os
 import re
+from typing import Any, Dict, List, Tuple
 
 from tqdm import tqdm
-from typing import List, Tuple
 
-from llm_router_plugins.constants import _DontChangeMe
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
 
 USE_LANGCHAIN_RAG = False
 
+# The two settings a deployment has no default for come back `""` rather than
+# `None`.  `USE_LANGCHAIN_RAG` below is `all()` over the five, so the two are
+# falsy either way and nothing the guard decides moves; what moves is the type,
+# and a setting that is a `str` at every reader is not a `str` past one guard
+# that no reader can narrow, because the guard is in another module.
+#
 # The name of the FAISS collection to use (read from the environment).
 LANGCHAIN_RAG_COLLECTION = os.getenv(
-    f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_COLLECTION", None
+    f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_COLLECTION", ""
 )
 
 # Path or Hugging Face hub identifier of the embedding model.
-LANGCHAIN_RAG_EMBEDDER = os.getenv(
-    f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_EMBEDDER", None
-)
+LANGCHAIN_RAG_EMBEDDER = os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_EMBEDDER", "")
 
 # Torch device for the model (e.g., "cpu" or "cuda:0").
-LANGCHAIN_RAG_DEVICE = os.getenv(
-    f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_DEVICE", "cpu"
-)
+LANGCHAIN_RAG_DEVICE = os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_DEVICE", "cpu")
 
 # Number of tokens per chunk (default: 400).
 LANGCHAIN_RAG_CHUNK_SIZE = int(
-    os.getenv(f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_CHUNK_SIZE", "400")
+    os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_CHUNK_SIZE", "400")
 )
 
 # Number of tokens each chunk overlaps with the previous one (default: 100).
 LANGCHAIN_RAG_CHUNK_OVERLAP = int(
-    os.getenv(f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_CHUNK_OVERLAP", "100")
+    os.getenv(f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_CHUNK_OVERLAP", "100")
 )
 
 # Store the FAISS index under the given directory
 LANGCHAIN_RAG_PERSIST_DIR = os.getenv(
-    f"{_DontChangeMe.MAIN_ENV_PREFIX}LANGCHAIN_RAG_PERSIST_DIR", None
+    f"{MAIN_ENV_PREFIX}LANGCHAIN_RAG_PERSIST_DIR", None
 )
 
 if all(
@@ -68,16 +70,14 @@ if all(
 
 if USE_LANGCHAIN_RAG:
     import faiss
-    import torch
     import numpy as np
-
-    from transformers import AutoTokenizer, AutoModel
-
-    from langchain_core.documents import Document
+    import torch
     from langchain.embeddings.base import Embeddings
-    from langchain_community.vectorstores import FAISS
     from langchain_community.docstore.in_memory import InMemoryDocstore
-    from langchain_community.vectorstores.faiss import DistanceStrategy
+    from langchain_community.vectorstores import FAISS
+    from langchain_community.vectorstores.utils import DistanceStrategy
+    from langchain_core.documents import Document
+    from transformers import AutoModel, AutoTokenizer
 
     try:
         import torchvision
@@ -97,7 +97,7 @@ if USE_LANGCHAIN_RAG:
         tokenizer/model you already have.
         """
 
-        def __init__(self, tokenizer, model, device: str):
+        def __init__(self, tokenizer: Any, model: Any, device: str):
             self.tokenizer = tokenizer
             self.model = model
             self.device = device
@@ -174,7 +174,12 @@ if USE_LANGCHAIN_RAG:
             return all_embeddings
 
 
-class LangChainRAG:
+# The guard at the top of this module binds the stack the class drives: every
+# name a method references is imported under `if USE_LANGCHAIN_RAG:`, and the
+# plugin layer refuses to construct the class while that guard is false, so by
+# the time any method runs every name is bound.  pylint reads the conditional
+# import as "maybe unbound" at each use inside the class body.
+class LangChainRAG:  # pylint: disable=possibly-used-before-assignment
     """
     A tiny RAG helper that:
 
@@ -229,8 +234,12 @@ class LangChainRAG:
         self.doc_store = InMemoryDocstore()
 
         self.device = device
-        self.tokenizer = AutoTokenizer.from_pretrained(embedder_path)
-        self.model = AutoModel.from_pretrained(embedder_path).to(device)
+        # embedder_path is the operator's own configuration — a directory on
+        # disk or a hub name the deployment names — so there is no revision to
+        # pin without pinning the deployment to one.
+        self.tokenizer = AutoTokenizer.from_pretrained(embedder_path)  # nosec B615
+        model = AutoModel.from_pretrained(embedder_path)  # nosec B615
+        self.model = model.to(device)
 
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
@@ -250,7 +259,7 @@ class LangChainRAG:
         chunks, meta = self._split_into_chunks(texts)
         docs = [
             Document(page_content=chunk, metadata=m)
-            for chunk, m in zip(chunks, meta)
+            for chunk, m in zip(chunks, meta, strict=True)
         ]
 
         for start_idx in range(0, len(docs), batch_size):
@@ -327,9 +336,12 @@ class LangChainRAG:
         meta: List[dict]
             Metadata containing original text index and chunk index.
         """
-        chunks, meta = [], []
+        chunks: List[str] = []
+        meta: List[Dict[str, Any]] = []
         for doc_id, txt in enumerate(texts):
-            token_ids = self.tokenizer.encode(txt, add_special_tokens=False)
+            token_ids: List[int] = self.tokenizer.encode(
+                txt, add_special_tokens=False
+            )
 
             # slide a window over token ids
             for start in range(
@@ -339,10 +351,12 @@ class LangChainRAG:
                 window_ids = token_ids[start:end]
                 if not window_ids:
                     continue
-                chunk = self.tokenizer.decode(
+                decoded = self.tokenizer.decode(
                     window_ids, clean_up_tokenization_spaces=True
                 )
-                chunks.append(chunk)
+                # `decode` is declared to answer a batch with a list of
+                # strings; one window went in, so one string comes back.
+                chunks.append(decoded if isinstance(decoded, str) else decoded[0])
                 meta.append({"doc_id": doc_id, "chunk_id": len(meta)})
         return chunks, meta
 

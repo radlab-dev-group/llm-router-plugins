@@ -1,19 +1,23 @@
 import logging
-from typing import Dict, Optional, Any
+from typing import Any, Dict, Optional
 
 from llm_router_plugins.plugin_interface import PluginInterface
-from llm_router_plugins.utils.rag.engine.langchain import USE_LANGCHAIN_RAG
 
-if USE_LANGCHAIN_RAG:
-    from llm_router_plugins.utils.rag.engine.langchain import (
-        LangChainRAG,
-        LANGCHAIN_RAG_COLLECTION,
-        LANGCHAIN_RAG_EMBEDDER,
-        LANGCHAIN_RAG_DEVICE,
-        LANGCHAIN_RAG_CHUNK_SIZE,
-        LANGCHAIN_RAG_CHUNK_OVERLAP,
-        LANGCHAIN_RAG_PERSIST_DIR,
-    )
+# Imported unconditionally: the engine module is importable without the stack
+# it drives — its own langchain, faiss and torch imports sit behind the same
+# guard — and the guard's job is at construction, where __init__ below refuses
+# with a named RuntimeError.  Importing these under the guard only left every
+# name possibly unbound at each use, to a reader and to pylint alike.
+from llm_router_plugins.utils.rag.engine.langchain import (
+    LANGCHAIN_RAG_CHUNK_OVERLAP,
+    LANGCHAIN_RAG_CHUNK_SIZE,
+    LANGCHAIN_RAG_COLLECTION,
+    LANGCHAIN_RAG_DEVICE,
+    LANGCHAIN_RAG_EMBEDDER,
+    LANGCHAIN_RAG_PERSIST_DIR,
+    USE_LANGCHAIN_RAG,
+    LangChainRAG,
+)
 
 
 class LangchainRAGPlugin(PluginInterface):
@@ -107,12 +111,15 @@ class LangchainRAGPlugin(PluginInterface):
             text_as_query = str(payload)
 
         if not text_as_query:
-            self._logger.error(f"Cannot find field with user text using {self.name}")
+            if self._logger is not None:
+                self._logger.error(
+                    f"Cannot find field with user text using {self.name}"
+                )
             return payload
 
         parts: list[str] = []
         docs = self.rag.search(text_as_query, top_n=10)
-        for d, s in docs:
+        for d, _s in docs:
             parts.append("\n\n" + d.page_content.strip() + "\n")
 
         if parts:

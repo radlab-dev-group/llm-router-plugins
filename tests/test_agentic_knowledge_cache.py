@@ -7,11 +7,6 @@ itself.  The in-memory cache is used when Redis is unavailable; the lookup
 limiter bounds how much work one generation may cause in this process.
 """
 
-import sys
-import pathlib
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
     KnowledgeContext,
 )
@@ -104,7 +99,6 @@ def test_decode_drops_malformed_entries_instead_of_raising():
 
 
 def test_decode_still_reads_a_good_entry():
-    import json
 
     from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
         _decode,
@@ -270,6 +264,7 @@ def test_invalid_recipe_trial_counts_are_not_used():
 
 # ------------------------------------------------------------ feedback -----
 
+
 class _FakeHashClient:
     """A redis-shaped client that remembers one hash per key."""
 
@@ -317,9 +312,7 @@ def test_feedback_tracker_writes_through_to_redis():
     tracker = FeedbackTracker(client=client, key_prefix="agentic-kb")
     tracker.record_feedback("recipe:20260101:abc", success=False)
     tracker.record_feedback("recipe:20260101:abc", success=False)
-    assert client.hashes["agentic-kb:fb:recipe:20260101:abc"] == {
-        "downvotes": 2
-    }
+    assert client.hashes["agentic-kb:fb:recipe:20260101:abc"] == {"downvotes": 2}
     assert len(client.increments) == 2
 
 

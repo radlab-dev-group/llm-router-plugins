@@ -38,7 +38,6 @@ Example
 
 import datetime
 import re
-
 from dataclasses import dataclass
 from typing import Optional, Sequence, Tuple
 

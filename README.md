@@ -31,6 +31,10 @@ automatically by the endpoint logic in `endpoint_i.py`.
 4. The final payload – now stripped of PII – proceeds to the rest of the request flow (guardrails, model dispatch,
    etc.).
 
+**Plugin guides** — what each of the two is configured with and when to reach for it:
+[fast_masker](docs/plugin-fast_masker.md), the local rule-based one, and [pii_masker](docs/plugin-pii_masker.md), the
+one that posts to a service.
+
 ---
 
 ## 2. Guardrails
@@ -58,6 +62,9 @@ automatically by the endpoint logic in `endpoint_i.py`.
 3. The pipeline iterates over each guardrail plugin; each `apply` returns `(is_safe, message)`.
 4. The first plugin that reports `is_safe=False` short‑circuits the pipeline and the request is rejected with a 400/500
    error payload.
+
+**Plugin guides** — [nask_guard](docs/plugin-nask_guard.md) and [sojka_guard](docs/plugin-sojka_guard.md): what each
+posts, what it reads back and what the response carries.
 
 ---
 
@@ -167,13 +174,17 @@ the decision lives in the log:
 
 Configuration ships in
 [simple_semantic.json](llm_router_plugins/resources/routing/simple_semantic.json). Overrides:
-`LLM_ROUTER_ROUTING_COMPLEXITY_THRESHOLDS` (`simple|medium`), `LLM_ROUTER_ROUTING_MODELS` (the pool),
-`LLM_ROUTER_ROUTING_DEFAULT_MODEL` and `LLM_ROUTER_ROUTING_INTENT_<name>` — that last one **replaces** an intent and
+`LLM_ROUTER_ROUTING_SEMANTIC_COMPLEXITY_THRESHOLDS` (`simple|medium`),
+`LLM_ROUTER_ROUTING_SEMANTIC_MODELS` (the pool), `LLM_ROUTER_ROUTING_SEMANTIC_DEFAULT_MODEL` and
+`LLM_ROUTER_ROUTING_SEMANTIC_INTENT_<name>` — that last one **replaces** an intent and
 clears its patterns and weights, and there is no `..._CONFIG` variable for this plugin.
 
 **Full documentation** — stage-by-stage mechanics, measured intent × complexity → model matrices for two- and
 three-model pools, configuration reference, tuning, gotchas and a runnable verification snippet:
 [Simple Semantic Routing README](llm_router_plugins/utils/routing/simple_semantic/README.md).
+
+**Plugin guide** — [simple_semantic_routing](docs/plugin-simple_semantic_routing.md): the intent patterns and
+complexity thresholds as they are configured, and when the heuristic is the wrong router.
 
 ### 2.7.2 Bi-Encoder Semantic Routing (Model Selection)
 
@@ -197,6 +208,9 @@ while unrelated or nonsense text still scores ≈0.35–0.37, so `0.5`–`0.6` i
 **Full documentation** — startup and query mechanics, measured similarities per target, configuration reference, failure
 modes, tuning, gotchas (persisted-index staleness included) and a verification recipe:
 [Bi-Encoder Routing README](llm_router_plugins/utils/routing/semantic_biencoder/README.md).
+
+**Plugin guide** — [semantic_biencoder_routing](docs/plugin-semantic_biencoder_routing.md): the index as it is
+configured, `similarity_threshold` and `top_k`, and what a score below the threshold means.
 
 ### 2.7.3 Codex CLI routing (`auto_codex`)
 
@@ -233,6 +247,9 @@ validation fails at startup.
 **Full documentation** — the cascade and scoring model, installation, loading the plugin into the router, model
 selection and its pitfalls, tuning, a verification recipe and a troubleshooting table — lives in the
 [Codex CLI Routing README](llm_router_plugins/utils/routing/agentic_routing/codex/README.md).
+
+**Plugin guide** — [agentic_routing_codex](docs/plugin-agentic_routing_codex.md), the operator's version of the same:
+the class and work mode a request is read as, and the `routing` block that comes back.
 
 **Calibration and evaluation guides** live in the same `llm_router_plugins/utils/routing/agentic_routing/codex/`
 directory: [Polski — CODEX_EVAL_HOWTO_PL.md](llm_router_plugins/utils/routing/agentic_routing/codex/CODEX_EVAL_HOWTO_PL.md)
@@ -273,6 +290,9 @@ names, an embedded or bare wildcard, one exact name claimed twice) raises at sta
 **Full documentation** — the normalization and match layers, installation, router and CLI wiring, tier configuration,
 linting, gotchas, a verification recipe and a troubleshooting table — lives in the
 [Claude Code Model Swap README](llm_router_plugins/utils/routing/agentic_routing/claude_code/README.md).
+
+**Plugin guide** — [agentic_routing_claude_code](docs/plugin-agentic_routing_claude_code.md): the tiers, the model IDs
+each one answers, and why a model no tier claims comes back untouched.
 
 ### 2.7.5 Agentic knowledge layer (`agentic_knowledge`)
 
@@ -344,16 +364,22 @@ knowledge-or-escalate, configuration and environment tables, the worker, privacy
 stateless mode, offline evaluation and limitations — lives in the [Agentic knowledge layer
 README](llm_router_plugins/utils/knowledge/agentic_knowledge/README.md).
 
+**Operator guides** — [English](docs/knowledge-base.en.md) and [Polski](docs/knowledge-base.pl.md): how a collection is
+named, what a read costs, how documentation is classified, and what to do when a search comes back empty.
+
 ---
 
 ## 3. Pipelines
 
-Both masker and guardrail pipelines share the same design pattern:
+All three pipelines share one design pattern. The resolution is the same in each — an ordered list of names, registered on
+construction and resolved once — and it lives in one place, `llm_router_plugins/plugin_registry.py` (`PluginRegistry`,
+`PluginPipeline`); what differs is what `apply` does with the instances it resolved:
 
 | Class                                                     | Purpose                                                                            |
 |-----------------------------------------------------------|------------------------------------------------------------------------------------|
 | **MaskerPipeline** (`pipeline.py` – masker version)       | Executes a list of masker plugins in order, transforming the payload step‑by‑step. |
 | **GuardrailPipeline** (`pipeline.py` – guardrail version) | Executes guardrail plugins sequentially, stopping on the first failure.            |
+| **UtilsPipeline** (`pipeline.py` – utils version)         | Rewrites the request through each utility plugin in order, threading the payload.  |
 
 ### 3.1 Registration
 
@@ -361,6 +387,10 @@ Both masker and guardrail pipelines share the same design pattern:
   `GuardrailRegistry.register(name, logger)`.
 * The registry maps a string identifier (e.g. `"fast_masker"`) to a concrete plugin class, allowing pipelines to resolve
   the classes at runtime.
+* All three registries — `MaskerRegistry`, `GuardrailRegistry` and `UtilsRegistry` — subclass `PluginRegistry`: each
+  supplies its two mappings (name → factory class, name → session instance) and the word its messages use, and inherits
+  `register` / `get` / `list_plugins`. The methods are class methods, so the calls above read exactly as they always did
+  and a deployment registering a plugin of its own needs to construct nothing.
 
 ### 3.2 Configuration
 
@@ -480,3 +510,109 @@ the retrieved text and appends it to the user’s last message, prefixed with:
 If the context below will help answer the above question, use it.
 Context separated with double enter
 ```
+
+**Plugin guide** — [langchain_rag](docs/plugin-langchain_rag.md): the indexing, the CLI, and the environment variables
+the collection and the embedder come from.
+
+---
+
+## 6. Development
+
+Every tool that judges the tree is configured in `pyproject.toml` — `[tool.black]`, `[tool.ruff]`, `[tool.bandit]`,
+`[tool.pylint]`, `[tool.mypy]` and `[tool.pytest.ini_options]` — and CI runs all of them. So the setup is one
+install:
+
+```shell script
+git clone https://github.com/radlab-dev-group/llm-router-plugins.git
+cd llm-router-plugins
+python -m pip install -e ".[dev]"
+pre-commit install
+```
+
+`dev` carries the test runner, the five tools CI gates on, `pre-commit`, and the two that build and publish. The lint
+job installs the same extra — `pip install -e ".[dev,agentic-knowledge,ml]"` — so what runs locally and what runs in CI
+is one install and not two. `pre-commit install` writes `.git/hooks/pre-commit`, which runs `ruff check --fix` and
+`black` over the staged files; the hooks are `repo: local`, so they are the binaries this install put on `PATH` rather
+than a second, separately pinned copy of each tool.
+
+### 6.1 The commands
+
+| Command                                                        | What it does                                                                                                                                                          |
+|----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `ruff check .`                                                 | pyflakes, pycodestyle, isort, bugbear, comprehensions and simplify, over the whole tree                                                                            |
+| `black .`                                                      | rewrites at 85 columns; `black --check .` is the gate                                                                                                              |
+| `pylint llm_router_plugins`                                    | scores the package; the gate is `fail-under = 9.5`, not a clean report                                                                                             |
+| `bandit -q -r llm_router_plugins -c pyproject.toml`            | every severity bandit reports; `-c` is not optional, because bandit looks for its configuration under the paths it is given                                        |
+| `mypy llm_router_plugins`                                      | strict over the tree — 403 errors across 77 of the 139 modules before, zero now, less the four rules `[tool.mypy]` switches off                                    |
+| `python -m pytest tests/ -q`                                   | the suite; `[tool.pytest.ini_options]` puts the checkout on `pythonpath`, so no test bootstraps `sys.path`                                                        |
+
+pylint reports a backlog by design and is held to a number instead of to silence: 9.53/10 over 139 modules and 578
+messages — 126 broad-exception-caught where a layer catches whatever a request can raise — so it is green at its
+floor and a red run means the floor moved and not that the code did. bandit gates at its default severity instead,
+and the 23 LOW findings `-ll` used to drop are annotated at the line each one describes, with the reason beside it:
+twelve sampler draws, three strings bandit guessed were credentials, and the miner's six `git` calls. What stays in
+`[tool.bandit]`'s `skips` is the other kind — five asserts and eleven `try`/`except` that passes or continues over an
+optional import — which is a statement about the layer and not about a line. mypy is the last of the three, and the
+only one that asks for a clean tree rather than for a number: strict over all 139 modules, 403 errors across 77 of
+them before and zero now, with the four rules `[tool.mypy]` switches off each carrying the count it accounted for
+beside it. Pylint reads the tree under `py-version = "3.10"`, the floor `python_requires` declares, so the same tree
+does not score differently per CI cell.
+
+### 6.2 Two numbers on line length
+
+Black writes at **85** columns and the linters read a **100**-column ceiling. Two numbers because the jobs differ:
+black can split everything it wraps, while a linter that reported a long docstring, comment or URL would turn every
+one of them into a `# noqa`. `[tool.black]` writes 85; `[tool.ruff]` and `[tool.pylint]` both read 100.
+
+### 6.3 What CI gates on
+
+| Job           | Gate                                                                                                                                                                        |
+|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `lint`        | ruff and black over the tree; pylint at `fail-under = 9.5`; bandit at its default severity; mypy at strict, less the four rules `[tool.mypy]` switches off                 |
+| `build`       | `python -m build`, `twine check --strict`, then `scripts/packaging/check_archive.py`                                                                                       |
+| `tests`       | the suite on 3.10, 3.12 and 3.14                                                                                                                                           |
+| `tests-redis` | the suite against a Redis service, for the eighteen integration tests that opt in with `CODEX_ROUTING_REDIS_URL` and skipped in every other cell                           |
+
+`twine check` reads the metadata and never the file list, so the archive checker reads the file list back out: the
+five resource JSONs the package loads its shipped configuration from, and the `.version` file `setup.py` reads for its
+version. A distribution can lose either without a test noticing, because `test_package_dependencies` walks the checkout
+and not the archive.
+
+### 6.4 The extras
+
+`pip install ".[dev]"` is the development install. The runtime extras are `[ml]` and `[ml-gpu]` (FAISS and
+sentence-transformers — pick one FAISS build, not both), `[rag]` (langchain and Pillow), `[memory]` (redis) and
+`[agentic-knowledge]` (sse-lib and redis). `requirements-extra.txt` lists the same packages for a manual install and
+says which of the two FAISS builds to pick.
+
+---
+
+## 7. The documents under `docs/`
+
+Twelve files under `docs/`, written for whoever operates the router rather than for whoever reads its code. They are
+not shipped — `MANIFEST.in` asks for the resource JSONs and `.version`, and `find_packages` excludes `docs` — and until
+this section none of them was linked from anywhere in this file.
+
+The directory name is a decision the knowledge layer already reads. `docs_ingestor.classify_document` decides a
+document's type from its path and nothing else, a top-level `docs/` — like `doc/`, `wiki/`, `documentation/`, `guides/`
+and `book/` — makes it a `guide`, and `guide` is one of the `doc_types` all six work modes read. `note`, the fallback
+for a path nothing recognises, is in two. So a document that moves out of `docs/` stops being retrieved by four of the
+six, which is where the fix plan below came from: it moved into the directory to be read rather than filed.
+
+Two conventions in the names. `plugin-<name>.md` is one file per plugin, and the nine `plugin-*` rows below are all the
+plugins the router ships. `<stem>.pl.md` and `<stem>.en.md` are one document in two languages, and only the
+knowledge-base guide is written twice.
+
+| Document                                                                                                    | What it is                                                                                                                                           |
+|-------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`plugin-fast_masker.md`](docs/plugin-fast_masker.md)                                                       | what it masks, the rule behind each of them, and how the mappings restore a value                                                                    |
+| [`plugin-pii_masker.md`](docs/plugin-pii_masker.md)                                                         | the endpoint it calls, what it writes back into the payload, and when the local masker is the better one                                             |
+| [`plugin-nask_guard.md`](docs/plugin-nask_guard.md)                                                         | the host it posts to and the safety verdict it annotates onto the response                                                                           |
+| [`plugin-sojka_guard.md`](docs/plugin-sojka_guard.md)                                                       | the per-chunk `label`, `safe` and `score` it returns, and the overall flag beside them                                                               |
+| [`plugin-simple_semantic_routing.md`](docs/plugin-simple_semantic_routing.md)                               | the intent patterns and complexity thresholds it matches, and the pool each one maps to                                                              |
+| [`plugin-semantic_biencoder_routing.md`](docs/plugin-semantic_biencoder_routing.md)                         | the index it builds and reloads, `similarity_threshold` and `top_k`, and what a low score means                                                      |
+| [`plugin-agentic_routing_codex.md`](docs/plugin-agentic_routing_codex.md)                                   | the class and work mode a request is read as, and the `routing` block that comes back                                                                |
+| [`plugin-agentic_routing_claude_code.md`](docs/plugin-agentic_routing_claude_code.md)                       | the tiers, the model IDs each one answers, and the fail-open behaviour when none does                                                                |
+| [`plugin-langchain_rag.md`](docs/plugin-langchain_rag.md)                                                   | the indexing, the CLI, and the environment variables the collection and the embedder come from                                                       |
+| [`knowledge-base.en.md`](docs/knowledge-base.en.md) and [`knowledge-base.pl.md`](docs/knowledge-base.pl.md) | the knowledge layer's operator guide, in both languages: how a collection is named, what a read costs, and what to do when a search comes back empty |
+| [`kb-fix-plan.pl.md`](docs/kb-fix-plan.pl.md)                                                               | the plan the knowledge layer was reviewed against, with what each item of it cost                                                                    |

@@ -24,14 +24,13 @@ JSON structure::
 """
 
 import pathlib
-
 from dataclasses import dataclass
 from typing import Any, ClassVar, Dict, List, Optional
 
+from llm_router_plugins.utils.routing.common import RoutingConfigBase
 from llm_router_plugins.utils.routing.constants import (
     SEMANTIC_BIENCODER_ROUTING_PREFIX,
 )
-from llm_router_plugins.utils.routing.common import RoutingConfigBase
 from llm_router_plugins.utils.routing.target import RoutingTarget
 
 # Re-exported for backward compatibility — ``RoutingTarget`` is now a shared

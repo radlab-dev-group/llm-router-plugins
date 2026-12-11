@@ -50,7 +50,6 @@ import random
 import threading
 import time
 import uuid
-
 from dataclasses import dataclass, field, replace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -462,9 +461,7 @@ class CandidateFeatures:
         """The weight vector's input, in :data:`FEATURE_NAMES` order."""
         size_share = 0.0
         if self.budget_chars > 0:
-            size_share = _clamp(
-                self.size_chars / float(self.budget_chars), 0.0, 1.0
-            )
+            size_share = _clamp(self.size_chars / float(self.budget_chars), 0.0, 1.0)
         score = _clamp(self.score, 0.0, 1.0)
         path = 1.0 if self.path_match > 0 else 0.0
         sig = 1.0 if self.signature_match else 0.0
@@ -477,7 +474,7 @@ class CandidateFeatures:
         return [
             1.0,
             score,
-            score ** 2,
+            score**2,
             1.0 if self.score_scale == SCALE_RRF else 0.0,
             1.0 if self.score_scale == SCALE_RERANKER else 0.0,
             signature,
@@ -691,7 +688,9 @@ class DocReputation:
         """Bind the store and the prior; read nothing yet."""
         self._client = client
         self._config = config or LearningConfig()
-        self._rng = rng or random.Random()
+        # betavariate draws over a document's votes, and the generator is a
+        # parameter so a fit can be replayed.
+        self._rng = rng or random.Random()  # nosec B311
         self._time = time_fn
         self._logger = logger
         self._local: Dict[str, Tuple[float, float, float, float]] = {}
@@ -919,13 +918,15 @@ class ContextRanker:
         if precision:
             self.precision = [[float(v) for v in row] for row in precision]
         self._config = cfg
-        self._rng = rng or random.Random()
+        # The ranker explores with gauss perturbations of a score; neither is a
+        # secret, and the generator is a parameter.
+        self._rng = rng or random.Random()  # nosec B311
 
     # ------------------------------------------------------------------ api -
     def predict(self, features: CandidateFeatures) -> float:
         """``P(useful)`` for one candidate, in ``0 … 1``."""
         vector = features.vector()
-        z = sum(w * x for w, x in zip(self.weights, vector))
+        z = sum(w * x for w, x in zip(self.weights, vector, strict=True))
         return _sigmoid(z)
 
     def std(self, features: CandidateFeatures) -> float:
@@ -1015,9 +1016,7 @@ class ContextRanker:
         # How much evidence the fit rests on, weighted by kind.  The trust
         # gate below uses this: a corpus with thousands of labels that are all
         # coarse has less evidence than one with fewer counterfactual ones.
-        evidence = sum(
-            _KIND_CREDIT.get(s.label_kind, 1.0) for s in labelled
-        )
+        evidence = sum(_KIND_CREDIT.get(s.label_kind, 1.0) for s in labelled)
         report["evidence"] = round(evidence, 2)
         varied, collinear = _varied_features(train)
         lam = _ridge(cfg.l2, len(train))
@@ -1121,7 +1120,7 @@ class ModelSnapshot:
         return not self.ranker.trained
 
 
-def _as_prior(prior_weights: Optional[Sequence[float]]) -> Optional[Sequence[float]]:
+def _as_prior(prior_weights: Optional[Sequence[float]]) -> Optional[List[float]]:
     """
     The prior mean a fit may start from, or ``None`` for the zero prior.
 
@@ -1137,9 +1136,7 @@ def _as_prior(prior_weights: Optional[Sequence[float]]) -> Optional[Sequence[flo
     if not prior_weights:
         return None
     values = [float(value) for value in prior_weights]
-    if len(values) != _N_FEATURES or not all(
-        math.isfinite(v) for v in values
-    ):
+    if len(values) != _N_FEATURES or not all(math.isfinite(v) for v in values):
         return None
     return values
 
@@ -1165,7 +1162,9 @@ def train_ranker(
     still costs the characters it reorders.
     """
     cfg = config or LearningConfig()
-    rng = rng or random.Random(0)
+    # Seeded at zero when the caller brings none, so a fit started without a
+    # seed is still the same fit twice.
+    rng = rng or random.Random(0)  # nosec B311
     ranker = ContextRanker(config=cfg, rng=rng)
     report = ranker.fit(
         samples,
@@ -1256,9 +1255,7 @@ def compute_meta_prior(
     zero prior, because the zero prior is the policy and the policy is what
     the layer was checked against.
     """
-    trained = [
-        snapshot for snapshot in snapshots if snapshot.ranker.trained
-    ]
+    trained = [snapshot for snapshot in snapshots if snapshot.ranker.trained]
     if len(trained) < max(1, int(min_scopes)):
         return None
     total = [0.0] * _N_FEATURES
@@ -1379,9 +1376,8 @@ def publish_snapshot(
             parsed = json.loads(current)
         except (TypeError, ValueError):
             parsed = None
-        if (
-            isinstance(parsed, dict)
-            and str(parsed.get("model_id") or "") != str(snapshot.model_id)
+        if isinstance(parsed, dict) and str(parsed.get("model_id") or "") != str(
+            snapshot.model_id
         ):
             retiring = parsed
     try:
@@ -1516,16 +1512,13 @@ def rollback_snapshot(
             current_row = parsed
     try:
         remaining = [
-            row
-            for row in history
-            if str(row.get("model_id")) != str(model_id)
+            row for row in history if str(row.get("model_id")) != str(model_id)
         ]
         if current_row is not None:
             remaining = [
                 row
                 for row in remaining
-                if str(row.get("model_id"))
-                != str(current_row.get("model_id"))
+                if str(row.get("model_id")) != str(current_row.get("model_id"))
             ]
             remaining.insert(0, current_row)
             del remaining[history_size:]
@@ -1582,7 +1575,9 @@ def load_snapshot(
     if features and features != FEATURE_NAMES:
         return None
     ranker = ContextRanker.from_dict(data, config=cfg)
-    ranker._rng = rng or random.Random()  # noqa: SLF001 - same module
+    # Rebinding the ranker's generator: a snapshot read back from Redis carries
+    # the weights, not the draws that produced them.
+    ranker._rng = rng or random.Random()  # noqa: SLF001 - same module  # nosec B311
     return ModelSnapshot(
         scope=str(data.get("scope") or scope),
         model_id=str(data.get("model_id") or ""),
@@ -1594,7 +1589,8 @@ def load_snapshot(
         features=features or FEATURE_NAMES,
         ranker=ranker,
         arms={
-            str(k): dict(v) for k, v in (data.get("arms") or {}).items()
+            str(k): dict(v)
+            for k, v in (data.get("arms") or {}).items()
             if isinstance(v, dict)
         },
     )
@@ -1614,7 +1610,10 @@ _RELEASE_SCRIPT = (
 )
 
 
-def acquire_pass_lock(
+# ``token`` is the lock's own token, ``uuid.uuid4().hex`` when the caller does
+# not bring one; bandit reads a parameter of that name carrying a default as a
+# password written in the source.
+def acquire_pass_lock(  # nosec B107
     client: Any,
     key_prefix: str = "agentic-kb",
     ttl_seconds: float = 14400.0,
@@ -1664,7 +1663,9 @@ def release_pass_lock(client: Any, key_prefix: str, token: str) -> bool:
     cannot — the latter leaves a window of one round trip and says so by
     returning whether the key was actually ours.
     """
-    if client is None or not token or token == "in-process":
+    # "in-process" is the sentinel for "there is no lock to release": the fit
+    # ran in this process, so no Redis key was ever taken.
+    if client is None or not token or token == "in-process":  # nosec B105
         return True
     key = _lock_key(key_prefix)
     try:
@@ -1708,7 +1709,8 @@ class SourceBandit:
         """Bind the store; read nothing."""
         self._client = client
         self._config = config or LearningConfig()
-        self._rng = rng or random.Random()
+        # The bandit's betavariate draws over a source's reputation.
+        self._rng = rng or random.Random()  # nosec B311
         self._local: Dict[str, Dict[str, float]] = {}
         self._lock = threading.Lock()
 
@@ -1821,7 +1823,7 @@ class SourceBandit:
             if not field_name.startswith(prefix):
                 continue
             try:
-                state[field_name[len(prefix):]] = float(value)
+                state[field_name[len(prefix) :]] = float(value)
             except (TypeError, ValueError):
                 continue
         if state:
@@ -1887,9 +1889,7 @@ class FeedbackLog:
         if self._client is None:
             return False
         try:
-            self._client.xadd(
-                self._stream_key, {"d": payload}, maxlen=self._maxlen
-            )
+            self._client.xadd(self._stream_key, {"d": payload}, maxlen=self._maxlen)
             return True
         except Exception as exc:
             if self._logger is not None:
@@ -1923,7 +1923,9 @@ class FeedbackLog:
         """
         now = time.time()
         draws = list(explorations) if explorations is not None else []
-        for index, (item, name) in enumerate(zip(features, document_names)):
+        for index, (item, name) in enumerate(
+            zip(features, document_names, strict=True)
+        ):
             self.append(
                 FeedbackSample(
                     scope=scope,
@@ -1934,9 +1936,7 @@ class FeedbackLog:
                     label=0.0,
                     label_kind="injection",
                     model_id=model_id,
-                    exploration=(
-                        draws[index] if index < len(draws) else "greedy"
-                    ),
+                    exploration=(draws[index] if index < len(draws) else "greedy"),
                     at=now,
                 )
             )
@@ -2011,7 +2011,7 @@ class LabelStore:
         self._key_prefix = key_prefix
         self._ttl = max(float(ttl_seconds), 0.0)
         self._logger = logger
-        self._local: Dict[Tuple[str, str], Dict[Tuple[str, str, str], str]] = {}
+        self._local: Dict[str, Dict[str, str]] = {}
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------------ api -
@@ -2029,9 +2029,9 @@ class LabelStore:
         for sample in samples:
             if not sample.scope or not sample.document_name or not sample.label:
                 continue
-            by_scope.setdefault(self._key(sample.scope), {})[
-                self._field(sample)
-            ] = json.dumps(sample.to_json(), sort_keys=True)
+            by_scope.setdefault(self._key(sample.scope), {})[self._field(sample)] = (
+                json.dumps(sample.to_json(), sort_keys=True)
+            )
         if not by_scope:
             return 0
 
@@ -2086,7 +2086,7 @@ class LabelStore:
                     value = value.decode()
                 raw[str(field_name)] = str(value)
         rows: List[FeedbackSample] = []
-        for field_name, value in raw.items():
+        for _field_name, value in (raw or {}).items():
             try:
                 rows.append(FeedbackSample.from_json(json.loads(value)))
             except (TypeError, ValueError):
@@ -2138,7 +2138,8 @@ class LearningPolicy:
         """Build the readers; open no connection."""
         self._config = config or LearningConfig()
         self._client = client
-        self._rng = rng or random.Random()
+        # Handed down to the ranker and the bandit this policy builds.
+        self._rng = rng or random.Random()  # nosec B311
         self._time = time_fn
         self._logger = logger
         self._reputation = DocReputation(
@@ -2223,13 +2224,9 @@ class LearningPolicy:
             if snapshot is not None
             else 1.0
         )
-        arm = self._bandit.value_per_char(
-            features.mode, features.kind, default=1.0
-        )
+        arm = self._bandit.value_per_char(features.mode, features.kind, default=1.0)
         product = reputation * model * arm
-        clamped = round(
-            _clamp(product, cfg.mult_min, cfg.mult_max), 4
-        )
+        clamped = round(_clamp(product, cfg.mult_min, cfg.mult_max), 4)
         detail = {
             "reason": "learned" if snapshot is not None else "reputation",
             "mult": clamped,
@@ -2384,9 +2381,7 @@ def _split(
     rng.shuffle(sessions)
 
     # Split sessions by count, keeping at least one on each side.
-    n_holdout = min(
-        max(1, int(len(sessions) * fraction)), len(sessions) - 1
-    )
+    n_holdout = min(max(1, int(len(sessions) * fraction)), len(sessions) - 1)
     holdout_sessions = sessions[:n_holdout]
     train_sessions = sessions[n_holdout:]
 
@@ -2525,7 +2520,7 @@ def _correlation(left: Sequence[float], right: Sequence[float]) -> float:
     numerator = 0.0
     square_left = 0.0
     square_right = 0.0
-    for x, y in zip(left, right):
+    for x, y in zip(left, right, strict=True):
         dx = x - mean_left
         dy = y - mean_right
         numerator += dx * dy
@@ -2560,9 +2555,7 @@ def _objective(
     prior: Optional[Sequence[float]] = None,
 ) -> float:
     """The penalized log-likelihood the Newton step ascends."""
-    total = -0.5 * lam * sum(
-        (weights[i] - _prior_at(prior, i)) ** 2 for i in varied
-    )
+    total = -0.5 * lam * sum((weights[i] - _prior_at(prior, i)) ** 2 for i in varied)
     for sample in samples:
         target, weight = _target(sample.label)
         vector = sample.features.vector()
@@ -2673,7 +2666,9 @@ def _contrast_pairs(
     # Newest request first: with more pairs than the ceiling, what the fit
     # sees is what the deployment did most recently, and the same corpus in
     # the same order always yields the same pairs.
-    for key in sorted(by_request, key=lambda item: -_request_recency(by_request[item])):
+    for key in sorted(
+        by_request, key=lambda item: -_request_recency(by_request[item])
+    ):
         group = by_request[key]
         winners = [sample for sample in group if sample.label > 0]
         losers = [sample for sample in group if sample.label < 0]
@@ -2708,13 +2703,9 @@ def _pairwise_objective(
     prior: Optional[Sequence[float]] = None,
 ) -> float:
     """The penalized pairwise log-likelihood; the Newton step climbs it."""
-    total = -0.5 * lam * sum(
-        (weights[i] - _prior_at(prior, i)) ** 2 for i in varied
-    )
+    total = -0.5 * lam * sum((weights[i] - _prior_at(prior, i)) ** 2 for i in varied)
     for winner, loser, weight in pairs:
-        z = sum(
-            weights[i] * (winner[i] - loser[i]) for i in varied
-        )
+        z = sum(weights[i] * (winner[i] - loser[i]) for i in varied)
         p = _clamp(_sigmoid(z), 1e-9, 1.0 - 1e-9)
         total += weight * math.log(p)
     return total

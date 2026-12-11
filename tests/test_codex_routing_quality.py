@@ -8,10 +8,11 @@ import sys
 from dataclasses import replace
 from types import SimpleNamespace
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 import pytest
 
+from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
+    CodexRoutingConfig,
+)
 from llm_router_plugins.utils.routing.agentic_routing.codex.evaluation import (
     DETERMINISTIC_VARIANT,
     STATEFUL_VARIANT,
@@ -21,9 +22,6 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.evaluation import (
     load_cases,
     main,
     summarize,
-)
-from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
-    CodexRoutingConfig,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
     CodexPayloadParser,
@@ -346,7 +344,7 @@ def test_unnecessary_and_missed_mode_switches_are_counted():
                 "elapsed_ms": 0,
             },
         }
-        for want, got in zip(expected, predicted)
+        for want, got in zip(expected, predicted, strict=True)
     ]
     transitions = summarize(records, "cascade")["mode_transitions"]
     assert transitions["missed_switches"] == 2
@@ -367,7 +365,9 @@ def test_switch_delay_measures_how_late_the_mode_catches_up():
                     "elapsed_ms": 0,
                 },
             }
-            for want, got in zip(("implement", "test", "test", "test"), predicted)
+            for want, got in zip(
+                ("implement", "test", "test", "test"), predicted, strict=True
+            )
         ]
 
     late = summarize(records(("implement", "implement", "test", "test")), "cascade")
@@ -963,7 +963,7 @@ def test_seeded_model_permutation_preserves_live_and_baseline_mode_metrics(confi
         config,
         codex_modes=tuple(
             replace(mode, model_name=model)
-            for mode, model in zip(config.codex_modes, models)
+            for mode, model in zip(config.codex_modes, models, strict=True)
         ),
     )
     cases = load_cases(_DATASET, config, "holdout")

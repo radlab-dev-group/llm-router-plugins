@@ -7,14 +7,9 @@ recognized two weeks apart still matches a recipe.  A green run yields no
 signature at all.
 """
 
-import sys
-import pathlib
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from llm_router_plugins.utils.knowledge.agentic_knowledge.signature import (
-    signature_of,
     looks_like_failure,
+    signature_of,
 )
 
 

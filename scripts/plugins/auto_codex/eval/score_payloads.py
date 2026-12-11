@@ -54,7 +54,12 @@ add_repo_to_path()
 
 from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     config as codex_config,
+)
+from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     plugin as codex_plugin,
+)
+from llm_router_plugins.utils.routing.constants import (  # noqa: E402
+    AGENTIC_CODEX_ROUTING_PREFIX,
 )
 
 TRIGGER = "auto_codex"
@@ -387,9 +392,7 @@ def route(plugin, payload):
 
 def main(argv=None):
     args = parse_args(argv)
-    os.environ["LLM_ROUTER_ROUTING_SEMANTIC_AGENTIC_CODEX_SEMANTIC_ENABLED"] = (
-        "false"
-    )
+    os.environ[f"{AGENTIC_CODEX_ROUTING_PREFIX}SEMANTIC_ENABLED"] = "false"
 
     config = codex_config.CodexRoutingConfig.from_file(args.config)
     plugin = codex_plugin.CodexRoutingPlugin(logger=None, config=config)

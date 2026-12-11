@@ -19,14 +19,14 @@ that proceeds, never an exception.  The only invariant is that a request the
 plugin cannot serve comes back the very object it was given.
 """
 
+import contextlib
 import logging
 import math
 import threading
 import time
-
 from collections import OrderedDict
 from dataclasses import dataclass, replace
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from llm_router_plugins.plugin_interface import PluginInterface
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
@@ -43,9 +43,6 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
     ContextAssembler,
     KnowledgeContext,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.metrics import (
-    KnowledgeMetrics,
-)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
     CachedContext,
     FeedbackTracker,
@@ -53,19 +50,8 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
     InMemoryContextCache,
     LookupLimiter,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.redisclient import (
-    LazyRedisClient,
-    RedisClientHandle,
-)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
-)
-from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
-    KIND_PLAYBOOK,
-    KIND_RECIPE,
-    KIND_TASK_SOLUTION,
-    KIND_TOOL_RECIPE,
-    MINED_KINDS,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.debug_capture import (
     capture_payload as _capture_payload,
@@ -74,31 +60,45 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
     DocsIndexer,
     ScanOutcome,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
+    KIND_PLAYBOOK,
+    KIND_RECIPE,
+    KIND_TASK_SOLUTION,
+    KIND_TOOL_RECIPE,
+    MINED_KINDS,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.escalation import (
     ACTION_ESCALATE,
+    REASON_LOOP_WITHOUT_RECIPE,
     EscalationDecision,
     EscalationPolicy,
-    REASON_LOOP_WITHOUT_RECIPE,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
+    KnowledgeEventPublisher,
+    PublishStatus,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     CandidateFeatures,
     FeedbackSample,
     LearningPolicy,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
-    KnowledgeEventPublisher,
-    PublishStatus,
+from llm_router_plugins.utils.knowledge.agentic_knowledge.metrics import (
+    KnowledgeMetrics,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.miner import EpisodeMiner
 from llm_router_plugins.utils.knowledge.agentic_knowledge.query import QueryBuilder
+from llm_router_plugins.utils.knowledge.agentic_knowledge.redisclient import (
+    LazyRedisClient,
+    RedisClientHandle,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.scope import ScopeResolver
 from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
     REASON_MEMO,
     REASON_READ_BUDGET,
-    KnowledgeStore,
     STATUS_DISABLED,
     STATUS_OK,
     STATUS_UNAVAILABLE,
+    KnowledgeStore,
 )
 
 #: Kinds of knowledge whose injection is worth scoring: they propose a way
@@ -234,7 +234,6 @@ class AgenticKnowledgePlugin(PluginInterface):
         """Resolve the policy and wire the collaborators; open no connection."""
         super().__init__(logger=logger)
         self._config = config if config is not None else _load_config(self._logger)
-        self._store = store
         self._cache = cache
         self._publisher = publisher
         self._adapters = adapters
@@ -253,9 +252,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         #: after, so what is kept is a window of requests, not the last one:
         #: each entry is one request's documents with the turn it arrived in,
         #: newest first, capped at :data:`_ATTRIBUTION_HORIZON`.
-        self._pending_injections: "OrderedDict[str, Tuple[Tuple[int, Tuple[_InjectedDoc, ...]], ...]]" = (
-            OrderedDict()
-        )
+        self._pending_injections: (
+            "OrderedDict[str, Tuple[Tuple[int, Tuple[_InjectedDoc, ...]], ...]]"
+        ) = OrderedDict()
         self._metrics: Optional[KnowledgeMetrics] = metrics
         #: Per session, one entry per injected request in the window: the
         #: documents shown and the failure the request was stuck on, newest
@@ -263,9 +262,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         #: entry older than it is dropped on arrival, not kept and discounted
         #: into nothing: a verdict four turns late is about the repository,
         #: and the repository is not this block's to be credited.
-        self._pending_feedback: "OrderedDict[str, Tuple[Tuple[int, Tuple[str, ...], str], ...]]" = (
-            OrderedDict()
-        )
+        self._pending_feedback: (
+            "OrderedDict[str, Tuple[Tuple[int, Tuple[str, ...], str], ...]]"
+        ) = OrderedDict()
         #: When the last push actually reached the engine; ``None`` is "never".
         #: It cannot be ``0.0``: the origin of ``time.monotonic`` is
         #: unspecified, and on a freshly booted runner the clock reads less
@@ -284,10 +283,17 @@ class AgenticKnowledgePlugin(PluginInterface):
         self._feedback_flush_lock = threading.Lock()
         self._feedback_thread: Optional[threading.Thread] = None
         self._budget_warnings: Dict[str, float] = {}
-        self._wire(self._config)
+        # `_wire` builds the store when the caller brought none, so the
+        # attribute is never None past this line and every reader of it
+        # below can say so.
+        self._store: KnowledgeStore = self._wire(self._config, store)
 
     # -------------------------------------------------------------- wiring -
-    def _wire(self, config: AgenticKnowledgeConfig) -> None:
+    def _wire(
+        self,
+        config: AgenticKnowledgeConfig,
+        store: Optional[KnowledgeStore] = None,
+    ) -> KnowledgeStore:
         """
         Build what the policy asks for, opening no connection.
 
@@ -297,8 +303,8 @@ class AgenticKnowledgePlugin(PluginInterface):
         the policy: reading it and validating it is the point at which a
         misconfigured deployment fails.
         """
-        if self._store is None:
-            self._store = KnowledgeStore(
+        if store is None:
+            store = KnowledgeStore(
                 host=config.sse_host,
                 api_prefix=config.sse_prefix,
                 token=config.sse_token,
@@ -313,6 +319,7 @@ class AgenticKnowledgePlugin(PluginInterface):
                 ignore_language_detect=config.sse_ignore_language_detect,
                 logger=self._logger,
             )
+        self._store = store
         if self._publisher is None:
             self._publisher = KnowledgeEventPublisher(
                 connection=config.redis,
@@ -397,6 +404,7 @@ class AgenticKnowledgePlugin(PluginInterface):
                 "agentic knowledge wired: %s",
                 _wiring_summary(config, self._adapters),
             )
+        return self._store
 
     # ---------------------------------------------------------------- apply -
     def apply(self, payload: Any, **kwargs: Any) -> Any:
@@ -512,7 +520,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         self._settle_feedback(turn, mining, turn_number)
         self._flush_feedback(turn)
         candidate_features: Dict[str, CandidateFeatures] = {}
-        if fresh:
+        # `fresh` is a bool three statements up, so the narrowing that
+        # produced it does not reach in here.
+        if fresh and cached is not None:
             context = KnowledgeContext(
                 hits=cached.context.hits,
                 rendered=cached.context.rendered,
@@ -558,7 +568,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         # check used to record `escalate` in the annotation for a request whose
         # model was deliberately left alone.
         explicit = (turn.routing_source or "").lower() == "explicit"
-        target = decision.model_name if decision.action == ACTION_ESCALATE else ""
+        target = (
+            decision.model_name or "" if decision.action == ACTION_ESCALATE else ""
+        )
         if not target and config.escalation_available and not explicit:
             # A loop escalated earlier in this generation stays escalated even
             # when this request's own evidence no longer repeats the loop.  Only
@@ -631,7 +643,8 @@ class AgenticKnowledgePlugin(PluginInterface):
         # failure as a loop would report a single stumble as the thing the
         # layer exists to end, so the two are counted apart.
         loop_threshold = getattr(self._config, "loop_threshold", 1)
-        try:
+        # A scoreboard is never a reason to fail a request.
+        with contextlib.suppress(Exception):
             self._metrics.record(
                 turn.scope,
                 turns=1,
@@ -641,8 +654,6 @@ class AgenticKnowledgePlugin(PluginInterface):
                 loops=1 if decision.loop_count >= loop_threshold else 0,
                 escalations=1 if decision.action == ACTION_ESCALATE else 0,
             )
-        except Exception:  # a scoreboard is never a reason to fail a request
-            pass
 
     def _assemble(
         self,
@@ -735,10 +746,9 @@ class AgenticKnowledgePlugin(PluginInterface):
                 # not the engine was asked it.
                 counts["memo_hits"] = memo_hits
             if counts:
-                try:
+                # A scoreboard is never a reason to fail a read.
+                with contextlib.suppress(Exception):
                     self._metrics.record(turn.scope, **counts)
-                except Exception:  # a scoreboard is never a reason to fail a read
-                    pass
         if skipped:
             # The reads the operator will otherwise conclude never happened.
             # Both numbers go in the line because the usual cause is not a
@@ -785,7 +795,9 @@ class AgenticKnowledgePlugin(PluginInterface):
             cache_miss_reason="cold",
         ), dict(getattr(assembler, "candidate_features", None) or {})
 
-    def _skip_cold_knowledge(self, turn: AgentTurn, requests) -> tuple:
+    def _skip_cold_knowledge(
+        self, turn: AgentTurn, requests: Tuple[Any, ...]
+    ) -> Tuple[Any, ...]:
         """
         Drop the mined-knowledge search of a scope that has none.
 
@@ -816,7 +828,7 @@ class AgenticKnowledgePlugin(PluginInterface):
         self,
         requests: Tuple[Any, ...],
         deadline: float,
-    ):
+    ) -> Iterator[Tuple[Any, Tuple[str, ...]]]:
         """
         Search every request at once, keeping the shared read budget.
 
@@ -1075,7 +1087,9 @@ class AgenticKnowledgePlugin(PluginInterface):
         resolved = any(
             event.kind in (KIND_RECIPE, KIND_PLAYBOOK) for event in mining.events
         )
-        reverted = tuple(str(path) for path in (getattr(mining, "reverted_paths", ()) or ()))
+        reverted = tuple(
+            str(path) for path in (getattr(mining, "reverted_paths", ()) or ())
+        )
         signature = str(getattr(mining, "signature_hash", "") or "")
         changed = _turn_patch_lines(turn)
         credited: set = set()
@@ -1096,7 +1110,7 @@ class AgenticKnowledgePlugin(PluginInterface):
                 # that edited without proving anything has not judged what it
                 # was shown, and the layer does not get to say otherwise.
                 continue
-            discount = _ATTRIBUTION_DISCOUNT ** delay
+            discount = _ATTRIBUTION_DISCOUNT**delay
             fresh = [name for name in doc_names if name not in credited]
             if not fresh:
                 # Every document of this injection was already credited at a
@@ -1141,9 +1155,7 @@ class AgenticKnowledgePlugin(PluginInterface):
         # them.  The window is a queue of evidence, not a mailbox the verdict
         # empties.
         settled = set(consumed)
-        remaining = tuple(
-            entry for entry in entries if int(entry[0]) not in settled
-        )
+        remaining = tuple(entry for entry in entries if int(entry[0]) not in settled)
         if remaining:
             self._pending_feedback[turn.session_id] = remaining
             self._pending_injections[turn.session_id] = tuple(
@@ -1360,7 +1372,10 @@ class AgenticKnowledgePlugin(PluginInterface):
             (
                 hit.document_name,
                 features[hit.document_name],
-                bool(getattr(hit, "learning", {}) and (hit.learning or {}).get("explore")),
+                bool(
+                    getattr(hit, "learning", {})
+                    and (hit.learning or {}).get("explore")
+                ),
             )
             for hit in context.hits
             if hit.document_name and hit.document_name in features
@@ -1432,11 +1447,10 @@ class AgenticKnowledgePlugin(PluginInterface):
                     self._config.collection(turn.scope, hit.category),
                 )
         self._pending_feedback[turn.session_id] = (
-            ((turn_number, doc_names, mining.signature_hash),)
-            + tuple(self._pending_feedback.get(turn.session_id, ()))[
-                : _ATTRIBUTION_HORIZON - 1
-            ]
-        )
+            (turn_number, doc_names, mining.signature_hash),
+        ) + tuple(self._pending_feedback.get(turn.session_id, ()))[
+            : _ATTRIBUTION_HORIZON - 1
+        ]
         while len(self._pending_feedback) > _FEEDBACK_PENDING_LIMIT:
             self._pending_feedback.popitem(last=False)
 
@@ -1501,10 +1515,9 @@ class AgenticKnowledgePlugin(PluginInterface):
                 "mined_truncated": counts.get("truncated", 0),
             }
             if any(mined.values()):
-                try:
+                # A scoreboard is never a reason to fail a turn.
+                with contextlib.suppress(Exception):
                     self._metrics.record(turn.scope, **mined)
-                except Exception:  # a scoreboard is never a reason to fail a turn
-                    pass
         return result
 
     def _publish(
@@ -1653,17 +1666,21 @@ class AgenticKnowledgePlugin(PluginInterface):
                 if per_candidate:
                     learning_view["candidates"] = per_candidate
             knowledge["learning"] = learning_view
-            votes = self._feedback_tracker.all_feedback() if (
-                self._feedback_tracker
-            ) else {}
+            votes = (
+                self._feedback_tracker.all_feedback()
+                if (self._feedback_tracker)
+                else {}
+            )
             knowledge["metrics"]["feedback"] = {
                 "docs": len(votes),
                 "up": sum(int(v.get("upvotes", 0) or 0) for v in votes.values()),
                 "down": sum(int(v.get("downvotes", 0) or 0) for v in votes.values()),
                 "source": "redis" if self._redis is not None else "memory",
             }
-        if context is not None and getattr(context, "doc_context", None):
-            digest = context.doc_context
+        digest = (
+            getattr(context, "doc_context", None) if context is not None else None
+        )
+        if digest:
             knowledge["doc_context"] = {
                 "level": "digest",
                 "chars": digest.chars,
@@ -2057,7 +2074,7 @@ def _turn_patch_lines(turn: AgentTurn) -> Tuple[str, ...]:
         return ()
 
 
-def _is_mined_only(request) -> bool:
+def _is_mined_only(request: Any) -> bool:
     """Whether one search asks only for mined knowledge."""
     categories = tuple(str(kind) for kind in request.categories or ())
     return bool(categories) and all(kind in MINED_KINDS for kind in categories)

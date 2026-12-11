@@ -1,6 +1,27 @@
+[build-system]
+# 77 is the release that reads `license` as an SPDX expression and emits
+# License-Expression in its place; 61 is the release that made pyproject.toml
+# enough on its own, and it cannot do what setup.py now asks of it, so every
+# build ended on "License classifiers are deprecated".  The floor is a build-time
+# floor - an isolated build fetches it, so the setuptools installed alongside the
+# package is not the one that runs.
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+# ---------------------------------------------------------------- formatting --
+# Black owns the shape of the code and wraps it at 85 columns.  The linters
+# below read a 100-column ceiling instead: black cannot split a long docstring,
+# comment, URL or string literal, and a rule that reports those turns every one
+# of them into a `# noqa`.  Two numbers, two jobs — 85 is what black writes,
+# 100 is what the linters accept.
 [tool.black]
 line-length = 85
-target-version = ['py310', 'py311', 'py312']
+# The range python_requires and the classifiers declare.  The list is the set of
+# versions black may assume the code runs on, and 3.13 and 3.14 were missing from
+# it while the matrix already ran one of them; measured, `black --check` leaves
+# the same 200 files unchanged with and without them, so this costs nothing and
+# stops the file from being the one place that still says 3.12.
+target-version = ["py310", "py311", "py312", "py313", "py314"]
 include = '\.pyi?$'
 exclude = '''
 /(
@@ -15,5 +36,112 @@ exclude = '''
 )/
 '''
 
+# ------------------------------------------------------------------- linting --
+# Ruff replaces flake8 (the `[flake8]` sections of setup.cfg and tox.ini are
+# gone with it) and is the linter CI gates on.  The selection is pyflakes +
+# pycodestyle, isort, bugbear, comprehensions and simplify: the rules that name
+# a defect rather than a preference.  `UP` is deliberately absent — pyupgrade
+# would ask for 1700 PEP 585/604 rewrites of `Dict`/`Optional` — and `RUF`
+# stays off because its rules overlap the selection above.
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "C4", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Intentional re-exports with inherently long import paths.
+"llm_router_plugins/maskers/fast_masker/rules/__init__.py" = ["E501"]
+
 [tool.bandit]
 skips = ["B101", "B110", "B112"]
+
+# -------------------------------------------------------------------- pylint --
+# The `.pylintrc` this replaces was a verbatim `pylint --generate-rcfile` dump:
+# 639 lines, 122 options across 18 sections, and of those 122 the only one that
+# differed from the generated default was `fail-under` — which the project had
+# not set either.  What follows is therefore not a transcription but the four
+# things the project decides: the floor, the interpreter the score is read
+# against, the stats-file switch, and the one message a later pylint began
+# counting twice.
+[tool.pylint.main]
+# The floor CI holds, and not 10 because the package carries a backlog pylint
+# reports by design: 9.54/10 across 139 modules, 124 broad-exception-caught
+# where a layer catches whatever a request can raise, 53 too-few-public-methods
+# on rules that exist to hold one apply().  --fail-under replaces pylint's
+# message exit code rather than adding to it (pylint/lint/run.py), so reaching
+# the floor exits 0 with the report printed above it — which is what makes the
+# flag usable at all, since the exit code alone could only ever be the bitmask.
+fail-under = 9.5
+# The floor `python_requires` declares, not the interpreter the lint job
+# happens to run on.  Pylint infers this from sys.version_info, so the same tree
+# analysed under 3.12 would be held to 3.12's rules and the report would differ
+# per cell for a reason no one reading it can see.
+py-version = "3.10"
+# The score line grows a "(previous run: 9.53/10, -0.00)" clause whenever a
+# stats file from an earlier run sits in $PYLINTHOME (~/.cache/pylint by
+# default), so the printed score depends on what ran on this machine before.
+# This stops the write that adds to that cache; the read is unconditional
+# (pylint/lint/pylinter.py calls load_results either way), so a file already
+# there still prints and only deleting it clears the clause.
+persistent = false
+
+[tool.pylint.format]
+# The linters' ceiling, the same number ruff reads.  Black writes at 85 because
+# it can split everything it wraps; a linter that reported a long docstring,
+# comment or URL would turn every one of them into a `noqa`.
+max-line-length = 100
+
+[tool.pylint."messages control"]
+# One message, and it is a duplicate rather than a discovery: pylint 3.3 split
+# the argument-count complaint in two, and too-many-positional-arguments
+# (R0917) re-reports 44 of the signatures too-many-arguments (R0913) already
+# counts — the builders and factories whose parameter lists are the layer's
+# shape.  The floor holds the R0913 backlog by design; counting the same
+# signatures a second time would only move the score, so the second count is
+# switched off and the first stays in the report.
+disable = ["too-many-positional-arguments"]
+
+# --------------------------------------------------------------------- typing --
+# `strict` is on, and the gate is the whole tree.  Four of its eleven rules are
+# switched back off, each because it counts a property of the codebase rather
+# than a defect on a line: `disallow_any_generics` reports 96 bare `Dict`s in
+# code that has been writing `Dict[str, Any]` since 3.9,
+# `disallow_untyped_calls` and `disallow_untyped_defs` together report 115
+# signatures that are typed at the boundary and untyped in the middle, and
+# `warn_return_any` reports 39 returns of a value whose type is `Any` by
+# construction.  Switching a rule off is a smaller statement than the
+# `# type: ignore` comments it would otherwise need: it applies to the tree
+# once and says why in one place.  The rest stay on, so the errors that are
+# left - arg-type, union-attr, operator - are the ones worth reading, and
+# they are what the gate now guards.
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = false
+strict = true
+disallow_any_generics = false
+disallow_untyped_calls = false
+disallow_untyped_defs = false
+warn_return_any = false
+
+# Four imports of libraries that ship no `py.typed` marker and no stubs
+# package.  `ignore_missing_imports` stays false above on purpose - a missing
+# import anywhere else in the tree is a real finding - so the four are named
+# here, where the list of them is the record that they were checked.
+[[tool.mypy.overrides]]
+module = [
+    "pandas",
+    "torchvision",
+    "tqdm",
+    "llm_router_api.*",
+]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------------- tests --
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The suite imports the package from a checkout, so a test run needs neither an
+# install nor the sys.path bootstrap the suites used to carry.
+pythonpath = ["."]

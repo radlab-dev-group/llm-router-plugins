@@ -39,7 +39,9 @@ def is_valid_pesel(pesel: str) -> bool:
     weights = [1, 3, 7, 9, 1, 3, 7, 9, 1, 3]
     digits = [int(ch) for ch in pesel]
 
-    checksum_calc = sum(w * d for w, d in zip(weights, digits[:10])) % 10
+    checksum_calc = (
+        sum(w * d for w, d in zip(weights, digits[:10], strict=True)) % 10
+    )
     checksum_expected = (10 - checksum_calc) % 10
 
     return checksum_expected == digits[10]
@@ -64,7 +66,7 @@ def is_valid_nip(raw_nip: str) -> bool:
         return False
 
     weights = (6, 5, 7, 2, 3, 4, 5, 6, 7)
-    checksum = sum(w * int(d) for w, d in zip(weights, digits[:9])) % 11
+    checksum = sum(w * int(d) for w, d in zip(weights, digits[:9], strict=True)) % 11
     return checksum == int(digits[9])
 
 
@@ -102,7 +104,7 @@ def is_valid_regon(raw_regon: str) -> bool:
         return False
 
     def checksum(value: str, weights: list[int]) -> int:
-        s = sum(int(d) * w for d, w in zip(value, weights))
+        s = sum(int(d) * w for d, w in zip(value, weights, strict=True))
         r = s % 11
         return 0 if r == 10 else r
 
@@ -215,7 +217,9 @@ def is_valid_vin(vin: str) -> bool:
     vin = vin.upper()
     if not re.fullmatch(r"[A-HJ-NPR-Z0-9]{17}", vin):
         return False
-    total = sum(_VIN_TRANSLATION[ch] * w for ch, w in zip(vin, _VIN_WEIGHTS))
+    total = sum(
+        _VIN_TRANSLATION[ch] * w for ch, w in zip(vin, _VIN_WEIGHTS, strict=True)
+    )
     remainder = total % 11
     check = "X" if remainder == 10 else str(remainder)
     return vin[8] == check
@@ -258,10 +262,7 @@ def is_valid_car_plate(plate: str) -> bool:
         return True
     # Format: 3 letters + 4-5 digits + optional trailing letter
     # (e.g. PKN5670K, PKO12345).
-    if re.fullmatch(r"[A-Z]{3}\d{4,5}[A-Z]?", plate):
-        return True
-
-    return False
+    return bool(re.fullmatch(r"[A-Z]{3}\d{4,5}[A-Z]?", plate))
 
 
 # ============================================================================
@@ -285,9 +286,7 @@ def is_valid_ssn(ssn: str) -> bool:
     area, group, serial = int(m.group(1)), int(m.group(2)), int(m.group(3))
     if area == 0 or area == 666 or area >= 900:
         return False
-    if group == 0 or serial == 0:
-        return False
-    return True
+    return not (group == 0 or serial == 0)
 
 
 _EU_VAT_PATTERNS = {
@@ -409,7 +408,7 @@ def is_possible_jwt(token: str) -> bool:
     # Each part must be base64url and have reasonable minimum length.
     # Reduced from 20 to 10 chars — many legitimate minimal JWTs have shorter
     # segments (e.g. compact tokens with minimal claims).
-    for i, p in enumerate(parts):
+    for _i, p in enumerate(parts):
         if not p or not re.fullmatch(r"[A-Za-z0-9\-_]+", p):
             return False
         if len(p) < 10:
@@ -546,7 +545,8 @@ _POLISH_MOBILE_PREFIXES = _POLISH_PHONE_PREFIXES
 
 
 def is_valid_polish_phone(phone: str) -> bool:
-    """Validate a Polish phone number (9 digits without country code, or with optional legacy leading 0).
+    """Validate a Polish phone number (9 digits without country code, or with
+    optional legacy leading 0).
 
     Checks that the first 2 digits form a valid Polish area code, mobile prefix,
     or special/infoline prefix (e.g. 801, 800).

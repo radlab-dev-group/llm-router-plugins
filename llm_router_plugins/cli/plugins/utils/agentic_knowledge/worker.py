@@ -55,6 +55,7 @@ so ``--help`` and the unit tests need neither Redis nor ``sse_lib`` installed.
 """
 
 import argparse
+import contextlib
 import json
 import logging
 import os
@@ -62,16 +63,14 @@ import signal
 import sys
 import threading
 import time
-
-from datetime import date, timedelta
 from dataclasses import replace
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
+from llm_router_plugins.utils.config_primitives import parse_boolean
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     KnowledgeEvent,
-)
-from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
-    CONTROL_DOCS_PRUNE,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
     clear_memory_cache,
@@ -79,6 +78,9 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.cache import (
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
     is_collection_of,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.docs_ingestor import (
+    CONTROL_DOCS_PRUNE,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
     ENGINE_NAME_SUFFIX,
@@ -121,6 +123,14 @@ HEARTBEAT_SECONDS = 300
 #: engine's error body names the collection and the constraint that failed,
 #: which is actionable; a page of HTML from a proxy in front of it is not.
 _ERROR_DETAIL_CHARS = 200
+
+#: The two switches the router's own run script exports, read here so that an
+#: operator who turns debug on for the router gets a debug worker.  They carry
+#: the root prefix rather than this layer's: they are set for the router, and
+#: the worker is only a guest of them.  Each is also the reason the startup
+#: line names when one of them decided the level.
+_IN_DEBUG_ENV = f"{MAIN_ENV_PREFIX}IN_DEBUG"
+_LOG_LEVEL_ENV = f"{MAIN_ENV_PREFIX}LOG_LEVEL"
 
 #: How long an entry may sit unacknowledged before this worker claims it back
 #: for another attempt, in milliseconds.  Without a reclaim pass a message that
@@ -197,7 +207,7 @@ class KnowledgeIndexWorker:
         self._last_retention = 0.0
         self._last_reclaim = 0.0
         self._group_ready = False
-        self._masker = None
+        self._masker: Any = None
         self._scopes: set = set()
         #: Collections this process has seen the engine confirm.  A name is
         #: dropped from it whenever an indexing call into that collection
@@ -573,10 +583,9 @@ class KnowledgeIndexWorker:
 
     def _forget(self, entry_id: Any) -> None:
         """Drop an entry's attempt counter once it is settled."""
-        try:
+        # A leftover counter expires on its own.
+        with contextlib.suppress(Exception):
             self._redis_client().delete(self._tries_key(entry_id))
-        except Exception:  # a leftover counter expires on its own
-            return
 
     # --------------------------------------------------------------- reclaim -
     def _reclaim_due(self) -> None:
@@ -687,8 +696,8 @@ class KnowledgeIndexWorker:
         """
         client = self._sse_client()
         texts = []
-        files = {}
-        file_metadata = {}
+        files: Dict[str, bytes] = {}
+        file_metadata: Dict[str, Dict[str, Any]] = {}
         for document in documents:
             if document["category"] != KIND_DOC:
                 texts.append(document)
@@ -976,7 +985,7 @@ class KnowledgeIndexWorker:
             return 0
         collection = self._config.collection(event.scope, KIND_DOC)
         wanted = (
-            {name for name in names}
+            set(names)
             | {f"{name}{ENGINE_NAME_SUFFIX}" for name in names}
             | {f"{name}{_DOC_FILE_SUFFIX}" for name in names}
         )
@@ -1434,10 +1443,10 @@ class KnowledgeIndexWorker:
         if threading.current_thread() is not threading.main_thread():
             return
         for signum in (signal.SIGINT, signal.SIGTERM):
-            try:
+            # A handler that cannot be installed here is not a reason to stop;
+            # the loop still ends on its own at the end of the tuple.
+            with contextlib.suppress(ValueError, OSError):
                 signal.signal(signum, lambda *_: self.stop())
-            except (ValueError, OSError):  # not installable here; loop still ends
-                pass
 
     def _log(self, level: str, message: str, *args: Any) -> None:
         """Emit one log line when a logger was given."""
@@ -1566,10 +1575,6 @@ def _default_consumer() -> str:
     return f"worker-{int(time.time())}-{os.getpid()}"
 
 
-#: Values an operator writes for "on" in the router's run script.
-_ON_VALUES: Tuple[str, ...] = ("1", "true", "yes", "on")
-
-
 def _describe(exc: BaseException) -> str:
     """
     Name a failure the way an operator can act on it.
@@ -1612,13 +1617,12 @@ def _log_level(explicit: Optional[str]) -> Tuple[int, str]:
         (
             (
                 "DEBUG"
-                if str(os.environ.get("LLM_ROUTER_IN_DEBUG", "")).strip().lower()
-                in _ON_VALUES
+                if parse_boolean(os.environ.get(_IN_DEBUG_ENV)) is True
                 else None
             ),
-            "LLM_ROUTER_IN_DEBUG",
+            _IN_DEBUG_ENV,
         ),
-        (os.environ.get("LLM_ROUTER_LOG_LEVEL"), "LLM_ROUTER_LOG_LEVEL"),
+        (os.environ.get(_LOG_LEVEL_ENV), _LOG_LEVEL_ENV),
     ):
         name = str(value or "").strip().upper()
         if not name:

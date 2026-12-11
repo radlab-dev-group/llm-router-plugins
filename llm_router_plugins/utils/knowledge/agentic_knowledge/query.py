@@ -20,9 +20,9 @@ for — so the documentation request is built from the user's text and the paths
 and never carries the failure signature.
 """
 
-from dataclasses import dataclass
 import re
-from typing import Dict, List, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     AgentTurn,
@@ -121,7 +121,7 @@ class QueryBuilder:
         names it, so it is a term the search can match on.
     """
 
-    collection_namer: object
+    collection_namer: Callable[..., str]
     min_similarity: float = 0.35
     signature: str = ""
     test_command: str = ""
@@ -198,18 +198,22 @@ class QueryBuilder:
                 phase_limits[name] = None
             elif name not in phase_limits:
                 phase_limits[name] = list(source.phases)
-            elif phase_limits[name] is not None:
-                phase_limits[name] = list(
-                    dict.fromkeys(phase_limits[name] + list(source.phases))
-                )
+            else:
+                known_phases = phase_limits[name]
+                if known_phases is not None:
+                    phase_limits[name] = list(
+                        dict.fromkeys(known_phases + list(source.phases))
+                    )
             if not source.modes:
                 mode_limits[name] = None
             elif name not in mode_limits:
                 mode_limits[name] = list(source.modes)
-            elif mode_limits[name] is not None:
-                mode_limits[name] = list(
-                    dict.fromkeys(mode_limits[name] + list(source.modes))
-                )
+            else:
+                known_modes = mode_limits[name]
+                if known_modes is not None:
+                    mode_limits[name] = list(
+                        dict.fromkeys(known_modes + list(source.modes))
+                    )
             if not source.doc_types:
                 doc_type_limits[name] = None
             elif name not in doc_type_limits:
@@ -288,9 +292,7 @@ class QueryBuilder:
             return False
         if (_failure_signature(turn) or "").strip():
             return False
-        if (_test_command(turn) or "").strip():
-            return False
-        return True
+        return not (_test_command(turn) or "").strip()
 
     def keywords_for(self, turn: AgentTurn) -> Tuple[str, ...]:
         """Extract lexical/BM25 keywords: exception types, symbols, paths."""
@@ -324,7 +326,9 @@ class QueryBuilder:
         """
         if not turn.touched_paths:
             return ""
-        paths = [str(path) for path in turn.touched_paths if path and "/" in str(path)]
+        paths = [
+            str(path) for path in turn.touched_paths if path and "/" in str(path)
+        ]
         if not paths:
             return ""
         return _module_scope(paths) or _common_prefix(paths)
@@ -418,8 +422,7 @@ class QueryBuilder:
 #: them, no document is written from them, and as the head of a dense query
 #: they ask the vector store for the harness instead of for the bug.
 _NOISE_LINE = re.compile(
-    r"""^(?:"""
-    r"""process\s+exited|"""
+    r"""^(?:""" r"""process\s+exited|"""
     # The writer's own digest of which files a trace crossed: a list of paths
     # under a label no document uses, useful to a human reading a log.
     r"""chain\s*:|"""

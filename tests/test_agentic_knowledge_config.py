@@ -7,13 +7,10 @@ engine (read) or the stream (write) is actually configured, and an invalid
 policy raises rather than silently falling back.
 """
 
-import sys
+import dataclasses
 import pathlib
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 import pytest
-
 from agentic_knowledge_support import knowledge_config
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
@@ -423,7 +420,7 @@ def test_a_working_redis_connection_leaves_no_error(monkeypatch):
 
 def test_mode_and_source_policies_are_frozen():
     policy = ModePolicy(name="debug", sources=(SourcePolicy("recipe", 1.0, 3),))
-    with pytest.raises(Exception):
+    with pytest.raises(dataclasses.FrozenInstanceError):
         policy.max_chars = 1  # type: ignore[misc]
 
 
@@ -505,7 +502,6 @@ def test_the_retrieval_legs_are_hybrid_and_reranked():
 def test_both_retrieval_legs_are_written_in_the_bundled_policy():
     """A switch an operator cannot see in the policy is a switch they lack."""
     import json
-    import pathlib
 
     path = (
         pathlib.Path(__file__).resolve().parents[1]
@@ -532,7 +528,6 @@ def test_the_retrieval_legs_are_switchable_from_the_environment(
 
 
 def test_the_bundled_policy_can_ask_for_a_reranker():
-    monkeypatch_env = True
     raw = '{"read": {"rerank_results": true, "hybrid_search": false}}'
     import os
 
@@ -665,7 +660,6 @@ def test_every_mode_the_router_can_emit_has_a_policy_that_reads_something():
     point of the review block is the repository's own rules.
     """
     import json
-    import pathlib
 
     from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
         AgenticKnowledgeConfig,

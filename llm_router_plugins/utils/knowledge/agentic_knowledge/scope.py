@@ -19,12 +19,11 @@ document of another even if a metadata filter is forgotten.
 import hashlib
 import logging
 import os
-import re
 import posixpath
+import re
 import unicodedata
-
 from dataclasses import dataclass, field
-from typing import Any, Iterator, Mapping, Optional, Tuple
+from typing import Any, Iterator, Mapping, Optional, Set, Tuple
 
 __all__ = [
     "STRATEGY_REPO_BASENAME",
@@ -78,6 +77,7 @@ _LOGGER = logging.getLogger("agentic-kb-scope")
 #: repositories sharing a scope key is a configuration error the operator
 #: should see once, not a line in every request.
 _seen: dict = {}
+_warned: Set[Tuple[str, str]] = set()
 
 
 def _clean_path(value: str) -> str:
@@ -334,8 +334,8 @@ def _collides(key: str, original: str) -> None:
     if first is None:
         _seen[key] = original
         return
-    if original != first and (key, first) not in _collides._warned:
-        _collides._warned.add((key, first))
+    if original != first and (key, first) not in _warned:
+        _warned.add((key, first))
         _LOGGER.warning(
             "knowledge scope collision: %r and %r both normalize to %r; "
             "configure scope.overrides to keep them apart",
@@ -343,9 +343,6 @@ def _collides(key: str, original: str) -> None:
             original,
             key,
         )
-
-
-_collides._warned = set()
 
 
 def _normalize(value: Optional[str], *, digest: bool = False) -> str:
@@ -381,7 +378,12 @@ def _normalize(value: Optional[str], *, digest: bool = False) -> str:
 
 def _digest_of(original: str) -> str:
     """The deterministic stand-in for a name nothing readable survives."""
-    return hashlib.sha1(original.encode("utf-8")).hexdigest()[:8]
+    # A digest of a name, not of a secret: the eight characters stand in for a
+    # scope label nothing readable survived, and a collision is reported by
+    # _collides, which every caller of this runs after it.  usedforsecurity is
+    # what the hash is, and it is also what lets a FIPS build hash anything.
+    hashed = hashlib.sha1(original.encode("utf-8"), usedforsecurity=False)
+    return hashed.hexdigest()[:8]
 
 
 def _is_a_name(value: str) -> bool:

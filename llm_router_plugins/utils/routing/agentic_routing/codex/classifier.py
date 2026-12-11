@@ -56,27 +56,25 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
     REQUEST_CLASS_COMPACTION,
     CodexRequest,
 )
-from llm_router_plugins.utils.routing.agentic_routing.codex.scoring import (
-    CodexModeScorer,
-)
 from llm_router_plugins.utils.routing.agentic_routing.codex.phase import (
     PhaseEvidence,
     detect_phase_evidence,
 )
-from llm_router_plugins.utils.routing.agentic_routing.codex.semantic import (
-    CodexSemanticLayer,
+from llm_router_plugins.utils.routing.agentic_routing.codex.scoring import (
+    CodexModeScorer,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.semantic import (
     OUTCOME_ACCEPTED,
     OUTCOME_DISABLED,
     OUTCOME_UNAVAILABLE,
+    CodexSemanticLayer,
     SemanticDecision,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.state import (
+    CodexMemoryConfig,
     MemoryResolution,
     MemoryStatus,
     RoutingStateStore,
-    CodexMemoryConfig,
     SessionRoutingState,
     decision_hint,
     resolve_memory,

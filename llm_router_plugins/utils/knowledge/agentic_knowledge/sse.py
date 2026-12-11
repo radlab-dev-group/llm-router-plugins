@@ -46,7 +46,6 @@ import logging
 import re
 import threading
 import time
-
 from collections import OrderedDict
 from dataclasses import dataclass, replace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
@@ -311,7 +310,9 @@ class KnowledgeStore:
         Pre-built client.  Tests pass a fake one here.
     """
 
-    def __init__(
+    # ``token`` defaults to "" meaning "not configured", and the value comes
+    # from the environment; bandit reads the parameter's default as a password.
+    def __init__(  # nosec B107
         self,
         host: str = "",
         api_prefix: str = "",
@@ -369,7 +370,9 @@ class KnowledgeStore:
         self._unavailable_reason = (
             "" if (client is not None or self._host) else ("no host configured")
         )
-        self._memo: "OrderedDict[SearchRequest, SearchResult]" = OrderedDict()
+        self._memo: "OrderedDict[SearchRequest, Tuple[SearchResult, float]]" = (
+            OrderedDict()
+        )
         self._memo_lock = threading.Lock()
 
     @property
@@ -1128,9 +1131,11 @@ def _contested(hits: Sequence[StoreHit], gap: float) -> bool:
     if gap <= 0.0 or len(hits) < 3:
         return False
     scores = [
-        float(hit.score_normalized)
-        if hit.score_normalized is not None
-        else (float(hit.score) if hit.score is not None else None)
+        (
+            float(hit.score_normalized)
+            if hit.score_normalized is not None
+            else (float(hit.score) if hit.score is not None else None)
+        )
         for hit in hits
     ]
     known = [score for score in scores if score is not None]

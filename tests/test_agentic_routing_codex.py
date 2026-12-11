@@ -22,9 +22,6 @@ import json
 import os
 import pathlib
 import re
-import sys
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import pytest
 
@@ -47,19 +44,19 @@ from llm_router_plugins.utils.routing.agentic_routing.codex import (
     SOURCE_SEMANTIC,
     CodexMode,
     CodexModeClassifier,
-    CodexRequest,
-    CodexPayloadParser,
-    CodexSemanticLayer,
     CodexModeScorer,
+    CodexPayloadParser,
+    CodexRequest,
     CodexRoutingConfig,
     CodexRoutingPlugin,
+    CodexSemanticLayer,
     RoutingDecision,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex import (
-    plugin as plugin_module,
+    payload as payload_module,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex import (
-    payload as payload_module,
+    plugin as plugin_module,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex import (
     scoring as scoring_module,
@@ -1611,7 +1608,8 @@ class TestActiveWorkPhase:
             (
                 "Przejrzyj commity",
                 "apply_patch",
-                "*** Begin Patch\n*** Update File: CHANGELOG.md\n@@\n+Added endpoint\n*** End Patch",
+                "*** Begin Patch\n*** Update File: CHANGELOG.md\n@@\n"
+                "+Added endpoint\n*** End Patch",
                 "implement",
             ),
         ],
@@ -1649,7 +1647,8 @@ class TestActiveWorkPhase:
                     "type": "custom_tool_call",
                     "name": "apply_patch",
                     "call_id": "patch",
-                    "input": "*** Begin Patch\n*** Update File: CHANGELOG.md\n@@\n+Entry\n*** End Patch",
+                    "input": "*** Begin Patch\n*** Update File: CHANGELOG.md\n@@\n"
+                    "+Entry\n*** End Patch",
                 },
                 {
                     "type": "custom_tool_call_output",

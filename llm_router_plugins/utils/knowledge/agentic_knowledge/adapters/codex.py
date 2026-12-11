@@ -26,7 +26,6 @@ import hashlib
 import json
 import os
 import re
-
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -34,15 +33,18 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.adapters.base import (
     AgentAdapter,
     AgentTurn,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
+    AGENTIC_KNOWLEDGE_ENV_PREFIX,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.scope import (
     RepositoryScope,
     ScopeResolver,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
+    REQUEST_CLASS_MAIN,
     CodexActivity,
     CodexPayloadParser,
     CodexRequest,
-    REQUEST_CLASS_MAIN,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.phase import (
     CodexPhaseConfig,
@@ -67,7 +69,7 @@ _INJECTION_OPEN = f"<{KNOWLEDGE_MARKER}>"
 _INJECTION_CLOSE = f"</{KNOWLEDGE_MARKER}>"
 
 #: Env var pointing at an alternative Codex routing config for phase rules.
-PHASE_CONFIG_ENV = "LLM_ROUTER_KNOWLEDGE_AGENTIC_CODEX_PHASE_CONFIG"
+PHASE_CONFIG_ENV = f"{AGENTIC_KNOWLEDGE_ENV_PREFIX}CODEX_PHASE_CONFIG"
 
 _TURN_METADATA_KEY = "x-codex-turn-metadata"
 _CODEX_METADATA_KEYS = (
@@ -266,11 +268,8 @@ class CodexAgentAdapter(AgentAdapter):
         """
         request: CodexRequest = self._parser.parse(payload)
         scope = self._scope_resolver.resolve(payload)
-        routing = (
-            payload.get("routing")
-            if isinstance(payload.get("routing"), dict)
-            else {}
-        )
+        declared = payload.get("routing")
+        routing = declared if isinstance(declared, dict) else {}
         evidence = self._evidence(request)
         mode = str(payload.get("agent_mode") or routing.get("agent_mode") or "")
         if not mode and not request.activity:

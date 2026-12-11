@@ -3,7 +3,7 @@ Definition of the rule interface that every masking rule must implement.
 """
 
 from abc import ABC, abstractmethod
-from typing import Callable, Optional, Tuple, List
+from typing import Callable, List, Optional, Tuple
 
 
 class MaskerRuleI(ABC):

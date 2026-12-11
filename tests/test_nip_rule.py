@@ -5,7 +5,6 @@ Run with:
     pytest tests/test_nip_rule.py -v
 """
 
-import pytest
 from llm_router_plugins.maskers.fast_masker.rules.nip_rule import NipRule
 
 # Valid Polish NIPs:

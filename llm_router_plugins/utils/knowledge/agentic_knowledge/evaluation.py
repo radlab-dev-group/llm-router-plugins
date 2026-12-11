@@ -23,8 +23,6 @@ import argparse
 import json
 import random
 import sys
-import time
-
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -38,11 +36,18 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.assembler import (
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (
     AgenticKnowledgeConfig,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (
+    DocContext,
+    DocFile,
+    build_doc_context,
+)
+from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
+    KIND_RECIPE,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.escalation import (
     ACTION_ESCALATE,
     EscalationPolicy,
 )
-from llm_router_plugins.utils.knowledge.agentic_knowledge.miner import EpisodeMiner
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     CandidateFeatures,
     FeedbackSample,
@@ -50,15 +55,8 @@ from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     publish_snapshot,
     train_ranker,
 )
+from llm_router_plugins.utils.knowledge.agentic_knowledge.miner import EpisodeMiner
 from llm_router_plugins.utils.knowledge.agentic_knowledge.query import QueryBuilder
-from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
-    KIND_RECIPE,
-)
-from llm_router_plugins.utils.knowledge.agentic_knowledge.doc_context import (
-    DocContext,
-    DocFile,
-    build_doc_context,
-)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
     STATUS_OK,
     SearchRequest,
@@ -266,7 +264,9 @@ class _MemoryRedis:
     def expire(self, key: str, seconds: Any) -> bool:
         return True
 
-    def xadd(self, key: str, fields: Dict[str, Any], maxlen: Any = None, **_: Any) -> str:
+    def xadd(
+        self, key: str, fields: Dict[str, Any], maxlen: Any = None, **_: Any
+    ) -> str:
         stream = self.streams.setdefault(key, [])
         stream.append(dict(fields))
         return str(len(stream))
@@ -311,7 +311,9 @@ class _LearnedReplay:
             model_ttl_seconds=_LEARNED_SNAPSHOT_TTL_SECONDS,
         )
         self.client = _MemoryRedis()
-        self.rng = random.Random(_LEARNED_CONFIG_SEED)
+        # Seeded so the draws are part of the measurement rather than a source
+        # of drift between two runs of it.
+        self.rng = random.Random(_LEARNED_CONFIG_SEED)  # nosec B311
         # A counter, not the wall clock: a snapshot is cached for a TTL, and
         # the replay must see the snapshot it published between two turns,
         # which a clock that advances a second per turn guarantees without
@@ -332,7 +334,9 @@ class _LearnedReplay:
         self.reputation_policy = LearningPolicy(
             config=replace(self.config, explore_rate=0.0),
             client=_MemoryRedis(),
-            rng=random.Random(_LEARNED_CONFIG_SEED + 1),
+            # A second seed, so the reputation loop does not draw the same
+            # numbers as the loop it is compared against.
+            rng=random.Random(_LEARNED_CONFIG_SEED + 1),  # nosec B311
             time_fn=lambda: self._tick,
         )
         self.samples: List[FeedbackSample] = []
@@ -649,7 +653,8 @@ class ReplayEngine:
                         "learned": dict(
                             learned_before,
                             scope=scope,
-                            added=learned_after["samples"] - learned_before["samples"],
+                            added=learned_after["samples"]
+                            - learned_before["samples"],
                         ),
                     }
                 )
@@ -742,7 +747,9 @@ class ReplayEngine:
             # sessions, and a turn-level interval would report the size of
             # the sessions rather than the size of the evidence.
             if session_id:
-                session_counts = tally.per_session.setdefault(session_id, _SessionCount())
+                session_counts = tally.per_session.setdefault(
+                    session_id, _SessionCount()
+                )
                 session_counts.turns += 1
                 if applicable:
                     session_counts.applicable += 1
@@ -890,7 +897,9 @@ class _VariantTally:
             # turn and flooded the context is not the winner, and this is the
             # metric that says so.  Reported next to its inverse, which reads
             # more naturally in a report: what one save cost.
-            "char_efficiency": _efficiency(self.turns_saved, self.injected_chars, self.turns),
+            "char_efficiency": _efficiency(
+                self.turns_saved, self.injected_chars, self.turns
+            ),
             "chars_per_turn_saved": _ratio(self.injected_chars, self.turns_saved),
         }
 
@@ -936,7 +945,7 @@ def _report(
 ) -> Dict[str, Any]:
     """Assemble the final report dictionary."""
     turns = sum(len(session.get("turns") or ()) for session in sessions)
-    report = {
+    report: Dict[str, Any] = {
         "sessions": len(sessions),
         "turns": turns,
         "loop_detection": loop.report(),
@@ -945,18 +954,18 @@ def _report(
     }
     if learned:
         report["learning"] = _learned_report(list(learned.values()))
-        report["variants"][VARIANT_LEARNED][
-            "model_uplift_vs_read"
-        ] = _bootstrap_uplift(
-            variants.get(VARIANT_READ), variants.get(VARIANT_LEARNED)
+        report["variants"][VARIANT_LEARNED]["model_uplift_vs_read"] = (
+            _bootstrap_uplift(
+                variants.get(VARIANT_READ), variants.get(VARIANT_LEARNED)
+            )
         )
         # The reputation loop measured on its own, against the same read:
         # the cheap half of the learned path, and the half that has to work
         # before a fitted model is worth its cost.
-        report["variants"][VARIANT_REPUTATION][
-            "reputation_uplift_vs_read"
-        ] = _bootstrap_uplift(
-            variants.get(VARIANT_READ), variants.get(VARIANT_REPUTATION)
+        report["variants"][VARIANT_REPUTATION]["reputation_uplift_vs_read"] = (
+            _bootstrap_uplift(
+                variants.get(VARIANT_READ), variants.get(VARIANT_REPUTATION)
+            )
         )
     return report
 
@@ -1036,7 +1045,9 @@ def _bootstrap_uplift(
             "sessions": len(sessions),
             "note": "a single session carries no interval",
         }
-    rng = random.Random(_LEARNED_CONFIG_SEED)
+    # The bootstrap resamples; a fixed seed makes the interval a report prints
+    # the interval a second run prints.
+    rng = random.Random(_LEARNED_CONFIG_SEED)  # nosec B311
     draws: List[float] = []
     for _ in range(_LEARNED_BOOTSTRAP):
         hits_read = applicable_read = 0

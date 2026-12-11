@@ -15,12 +15,8 @@ out on top.
 """
 
 import datetime
-import sys
-import pathlib
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.worker import (
     KnowledgeIndexWorker,

@@ -22,7 +22,6 @@ import json
 import logging
 import os
 import sys
-
 from typing import Any, List, Optional
 
 from llm_router_plugins.utils.knowledge.agentic_knowledge.config import (

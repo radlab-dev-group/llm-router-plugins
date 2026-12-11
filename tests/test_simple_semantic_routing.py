@@ -8,11 +8,8 @@ Run with:
 import json
 import os
 import pathlib
-import sys
 
 # Ensure the package root is on sys.path so imports work without install.
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
-
 import pytest
 
 from llm_router_plugins.utils.routing.simple_semantic import (
@@ -27,7 +24,8 @@ _JSON_PATH = (
     / "routing"
     / "simple_semantic.json"
 )
-_json = json.load(open(_JSON_PATH, "r", encoding="utf-8"))
+with _JSON_PATH.open("r", encoding="utf-8") as handle:
+    _json = json.load(handle)
 _settings = _json["settings"]
 
 _DEFAULT_MODELS: list = list(_settings["default_models"].values())

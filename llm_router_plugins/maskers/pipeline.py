@@ -1,43 +1,49 @@
-import logging
-from typing import Dict, Tuple, Any
+"""
+Executable pipeline for masker plugins.
+
+The resolution of the names it was given belongs to
+:class:`~llm_router_plugins.plugin_registry.PluginPipeline`.  What the masker
+layer does with the instances it resolved is ``apply``.
+"""
+
+from typing import Any, Dict, Tuple
 
 from llm_router_plugins.maskers.plugin_registrator import MaskerRegistry
+from llm_router_plugins.plugin_registry import PluginPipeline
 
 
-class MaskerPipeline:
+class MaskerPipeline(PluginPipeline):
     """
-    Represents an executable pipeline of masker plugins.
+    Runs the maskers in order and reports what they undid.
 
-    The pipeline is built from an ordered list of plugin identifiers.
-    Calling ``apply(payload, *args, **kwargs)`` will invoke each plugin's
-    ``apply`` method sequentially, passing the result of one as the input
-    to the next.
+    Each masker receives the payload the one before it returned, and answers with
+    the redacted payload together with the mappings that would put a token back —
+    so a deployment can show the original to whoever is allowed to see it.  The
+    mappings of every masker are merged into one dict, which means a later masker
+    that redacts an already-redacted token overwrites the earlier mapping for
+    that name, and the last masker to touch it is the one that can undo it.
     """
 
-    def __init__(self, plugin_names: list[str], logger: logging.Logger):
-        self._logger = logger
+    _registry = MaskerRegistry
 
-        for p_name in plugin_names:
-            MaskerRegistry.register(name=p_name, logger=logger)
-
-        self._plugin_classes = [MaskerRegistry.get(name) for name in plugin_names]
-
-    def apply(self, payload) -> Tuple[Any, Dict]:
+    def apply(self, payload: Any) -> Tuple[Any, Dict]:
         """
-        Execute the pipeline.
+        Mask *payload* through every masker, in order.
 
-        Args:
-            payload: Initial data passed to the first plugin.
-            *args, **kwargs: Additional arguments forwarded to each
-                plugin's ``apply`` method.
+        Parameters
+        ----------
+        payload : Any
+            The initial data passed to the first masker.
 
-        Returns:
-            The result is produced by the last plugin in the sequence and
-            aggregated mappings.
+        Returns
+        -------
+        tuple
+            The payload the last masker returned, and the merged mappings of all
+            of them — an empty dict when the list is empty.
         """
         result = payload
-        all_mappings = {}
-        for plugin_instance in self._plugin_classes:
-            result, mappings = plugin_instance.apply(result)
+        all_mappings: Dict[Any, Any] = {}
+        for masker in self._instances:
+            result, mappings = masker.apply(result)
             all_mappings.update(mappings)
         return result, all_mappings

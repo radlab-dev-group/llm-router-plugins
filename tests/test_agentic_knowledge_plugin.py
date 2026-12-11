@@ -11,10 +11,6 @@ annotation, never an exception.
 """
 
 import json
-import sys
-import pathlib
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from agentic_knowledge_support import (
     FAILING,
@@ -26,8 +22,8 @@ from agentic_knowledge_support import (
     deadend_items,
     knowledge_config,
     main_payload,
-    recipe_payload,
     recipe_items,
+    recipe_payload,
     store_hit,
 )
 
@@ -813,18 +809,19 @@ class _CountingPublisher:
 
     def publish(self, events, **kwargs):
         from llm_router_plugins.utils.knowledge.agentic_knowledge.events import (
-            PublishStatus,
             STATUS_OK,
+            PublishStatus,
         )
 
         return PublishStatus(STATUS_OK, len(list(events)))
 
 
 def _plugin_with_counts(counts, store):
+    from agentic_knowledge_support import knowledge_config
+
     from llm_router_plugins.utils.knowledge.agentic_knowledge import (
         AgenticKnowledgePlugin,
     )
-    from agentic_knowledge_support import knowledge_config
 
     return AgenticKnowledgePlugin(
         config=knowledge_config(),
@@ -961,12 +958,12 @@ def test_a_slow_engine_is_waited_once_not_once_per_source():
     config = knowledge_config(read_timeout_seconds=3.0)
     slow = 0.4  # seconds each call takes; the overlap is the point, not the clock
 
+    from agentic_knowledge_support import store_hit
+
     from llm_router_plugins.utils.knowledge.agentic_knowledge.sse import (
         STATUS_OK,
         SearchResult,
     )
-
-    from agentic_knowledge_support import store_hit
 
     class _SlowStore:
         def __init__(self):
@@ -1147,7 +1144,7 @@ def test_an_empty_path_scoped_search_is_widened_to_the_repository():
     plugin = make_plugin(config, store=store)
     # A failing turn that has already touched two files in one directory:
     # that directory is the scope the mined-knowledge search is asked with.
-    from agentic_knowledge_support import _patch, base_items, _command
+    from agentic_knowledge_support import _command, _patch, base_items
 
     payload = codex_payload(
         base_items()

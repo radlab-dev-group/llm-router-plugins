@@ -2,9 +2,9 @@
 Optional helper base class for rules that share common behaviour.
 """
 
-import re
 import abc
-from typing import Pattern, Optional, Callable, Tuple, List
+import re
+from typing import Callable, List, Optional, Pattern, Tuple
 
 from llm_router_plugins.maskers.fast_masker.core.rule_interface import MaskerRuleI
 

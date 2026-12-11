@@ -73,8 +73,9 @@ it is heuristic strength, not a calibrated probability.
 such as ``nie uruchamiaj`` / ``do not run``, ``nie pisz`` / ``do not write`` and
 ``bez uruchamiania`` / ``without running``, not every ``nie`` (``nie działa`` is
 debugging evidence). The regex matches the entire prohibited fragment and defines
-its own boundaries, without a separate parser. The default scope ends at sentence/semicolon/comma boundaries,
-contrastive ``ale`` / ``but``, or a new positive action after ``i`` / ``and``:
+its own boundaries, without a separate parser. The default scope ends at
+sentence/semicolon/comma boundaries, contrastive ``ale`` / ``but``, or a new
+positive action after ``i`` / ``and``:
 prohibiting test execution does not suppress a separate request to write tests.
 An empty regex disables filtering; zero-width spans are ignored.
 This is not full NLP or a semantic veto. Negation, margin, weights and complete phase
@@ -88,8 +89,8 @@ trigger; ``"auto"`` traffic stays with the semantic routing plugins.
 """
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.classifier import (
-    HEURISTIC_MODES,
     CLASS_ROUTED_MODES,
+    HEURISTIC_MODES,
     SOURCE_CLASS,
     SOURCE_COLLABORATION_MODE,
     SOURCE_EXPLICIT,
@@ -97,8 +98,8 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.classifier import (
     SOURCE_HEURISTIC,
     SOURCE_PHASE,
     SOURCE_SEMANTIC,
-    RoutingDecision,
     CodexModeClassifier,
+    RoutingDecision,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
     CodexMode,
@@ -112,8 +113,8 @@ from llm_router_plugins.utils.routing.agentic_routing.codex.payload import (
     REQUEST_CLASS_COMPACTION,
     REQUEST_CLASS_MAIN,
     CodexActivity,
-    CodexRequest,
     CodexPayloadParser,
+    CodexRequest,
 )
 from llm_router_plugins.utils.routing.agentic_routing.codex.plugin import (
     CodexRoutingPlugin,

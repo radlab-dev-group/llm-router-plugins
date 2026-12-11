@@ -48,9 +48,18 @@ import re
 import threading
 import time
 import traceback
-
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, Optional, Tuple
+
+from llm_router_plugins.utils.config_primitives import (
+    boolean,
+    fraction,
+    integer,
+    non_negative,
+    number,
+    parse_boolean,
+    positive,
+)
 
 __all__ = [
     "MEMORY_BACKEND_MEMORY",
@@ -325,40 +334,47 @@ def _env_secret(prefix: str, name: str) -> Optional[str]:
 
 
 def _env_int(prefix: str, name: str, default: int) -> int:
-    """Read an integer variable, falling back to *default* when unparsable."""
+    """
+    Read an integer variable.
+
+    *default* answers an unset or empty variable and nothing else.  A variable
+    that is set and does not parse is an error rather than a default: an operator
+    who writes ``MEMORY_TTL_SECONDS=90s`` has asked for a value, and reading it
+    as the default turns a typo into a setting nobody chose.
+    """
     raw = (os.environ.get(f"{prefix}{name}") or "").strip()
     if not raw:
         return default
-    try:
-        return int(raw)
-    except ValueError as exc:
-        raise ValueError(f"{prefix}{name} must be an integer, got {raw!r}") from exc
+    return integer(raw, f"{prefix}{name}")
 
 
 def _env_bool(prefix: str, name: str, default: bool) -> bool:
     """Read a boolean variable; unrecognized values are an error, not a guess."""
-    raw = (os.environ.get(f"{prefix}{name}") or "").strip().lower()
-    if not raw:
-        return default
-    if raw in ("1", "true", "yes", "on"):
-        return True
-    if raw in ("0", "false", "no", "off"):
-        return False
-    raise ValueError(f"{prefix}{name} must be a boolean, got {raw!r}")
-
-
-def _env_float(prefix: str, name: str, default: float) -> float:
-    """Read a positive float variable."""
     raw = (os.environ.get(f"{prefix}{name}") or "").strip()
     if not raw:
         return default
-    try:
-        return float(raw)
-    except ValueError as exc:
-        raise ValueError(f"{prefix}{name} must be a number, got {raw!r}") from exc
+    parsed = parse_boolean(raw)
+    if parsed is None:
+        raise ValueError(f"{prefix}{name} must be a boolean, got {raw!r}")
+    return parsed
 
 
-def _resolve(raw: Dict[str, Any], key: str, env_name: str, default):
+def _env_float(prefix: str, name: str, default: float) -> float:
+    """
+    Read a float variable.
+
+    The bound is not here, although both callers read a Redis timeout.  A timeout
+    that is not positive is refused by :func:`validate_connection`, which is
+    where every other bound of the connection is refused and where the message
+    can name the setting rather than the variable it arrived in.
+    """
+    raw = (os.environ.get(f"{prefix}{name}") or "").strip()
+    if not raw:
+        return default
+    return number(raw, f"{prefix}{name}")
+
+
+def _resolve(raw: Dict[str, Any], key: str, env_name: str, default: Any) -> Any:
     """
     Apply the ENV → explicit JSON → default order of a non-secret setting.
 
@@ -459,50 +475,59 @@ def memory_config_from_raw(raw: Any, prefix: str) -> CodexMemoryConfig:
     if unknown:
         raise ValueError(f"Unknown settings.memory fields: {sorted(unknown)}")
 
-    def pick(key: str, env_name: str, default):
+    def pick(key: str, env_name: str, default: Any) -> Any:
         return _resolve(data, key, f"{prefix}{env_name}", default)
 
-    enabled = _as_bool(pick("enabled", "MEMORY_ENABLED", False))
+    enabled = boolean(
+        pick("enabled", "MEMORY_ENABLED", False), "settings.memory.enabled"
+    )
     backend = (
         str(pick("backend", "MEMORY_BACKEND", MEMORY_BACKEND_REDIS)).strip().lower()
     )
     config = CodexMemoryConfig(
         enabled=enabled,
         backend=backend,
-        ttl_seconds=_positive(
-            pick("ttl_seconds", "MEMORY_TTL_SECONDS", 900), "ttl_seconds"
+        ttl_seconds=positive(
+            pick("ttl_seconds", "MEMORY_TTL_SECONDS", 900),
+            "settings.memory.ttl_seconds",
         ),
-        max_sessions=_positive(
-            pick("max_sessions", "MEMORY_MAX_SESSIONS", 10000), "max_sessions"
+        max_sessions=positive(
+            pick("max_sessions", "MEMORY_MAX_SESSIONS", 10000),
+            "settings.memory.max_sessions",
         ),
-        max_events=_positive(
-            pick("max_events", "MEMORY_MAX_EVENTS", 64), "max_events"
+        max_events=positive(
+            pick("max_events", "MEMORY_MAX_EVENTS", 64), "settings.memory.max_events"
         ),
-        max_calls=_positive(pick("max_calls", "MEMORY_MAX_CALLS", 32), "max_calls"),
+        max_calls=positive(
+            pick("max_calls", "MEMORY_MAX_CALLS", 32),
+            "settings.memory.max_calls",
+        ),
         key_prefix=str(
             pick("key_prefix", "MEMORY_KEY_PREFIX", "llm-router:codex-routing")
         ).strip(),
-        max_retries=_non_negative(
-            pick("max_retries", "MEMORY_MAX_RETRIES", 1), "max_retries"
+        max_retries=non_negative(
+            pick("max_retries", "MEMORY_MAX_RETRIES", 1),
+            "settings.memory.max_retries",
         ),
-        carry_decisions=_as_bool(
-            pick("carry_decisions", "MEMORY_CARRY_DECISIONS", False)
+        carry_decisions=boolean(
+            pick("carry_decisions", "MEMORY_CARRY_DECISIONS", False),
+            "settings.memory.carry_decisions",
         ),
-        decision_switch_margin=_fraction(
+        decision_switch_margin=fraction(
             pick(
                 "decision_switch_margin",
                 "MEMORY_DECISION_SWITCH_MARGIN",
                 0.008,
             ),
-            "decision_switch_margin",
+            "settings.memory.decision_switch_margin",
         ),
-        decision_max_requests=_positive(
+        decision_max_requests=positive(
             pick("decision_max_requests", "MEMORY_DECISION_MAX_REQUESTS", 12),
-            "decision_max_requests",
+            "settings.memory.decision_max_requests",
         ),
-        decision_max_age_seconds=_positive(
+        decision_max_age_seconds=positive(
             pick("decision_max_age_seconds", "MEMORY_DECISION_MAX_AGE_SECONDS", 180),
-            "decision_max_age_seconds",
+            "settings.memory.decision_max_age_seconds",
         ),
         connection=connection_from_env(prefix),
     )
@@ -515,72 +540,6 @@ def memory_config_from_raw(raw: Any, prefix: str) -> CodexMemoryConfig:
             "settings.memory.key_prefix must be a non-empty, space-free prefix"
         )
     return config
-
-
-def _as_bool(value: Any) -> bool:
-    """Interpret a JSON or ENV boolean-ish value."""
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        lowered = value.strip().lower()
-        if lowered in ("1", "true", "yes", "on"):
-            return True
-        if lowered in ("0", "false", "no", "off"):
-            return False
-    raise ValueError(f"memory enabled must be a boolean, got {value!r}")
-
-
-def _positive(value: Any, label: str) -> int:
-    """Validate a strictly positive integer limit."""
-    number = _integer(value, label)
-    if number < 1:
-        raise ValueError(f"settings.memory.{label} must be >= 1")
-    return number
-
-
-def _non_negative(value: Any, label: str) -> int:
-    """Validate a non-negative integer."""
-    number = _integer(value, label)
-    if number < 0:
-        raise ValueError(f"settings.memory.{label} must be >= 0")
-    return number
-
-
-def _fraction(value: Any, label: str) -> float:
-    """Validate a finite ratio in ``[0, 1)``."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(
-            f"settings.memory.{label} must be a number between 0 and 1"
-        ) from exc
-    if not math.isfinite(number) or not 0 <= number < 1:
-        raise ValueError(f"settings.memory.{label} must be a number between 0 and 1")
-    return number
-
-
-def _integer(value: Any, label: str) -> int:
-    """
-    Coerce an int-ish value, rejecting bools, fractional floats and text.
-
-    A number arriving from the environment is a string, so a digit string is a
-    legitimate value here; anything that is not a whole number is a
-    configuration error rather than something to guess at.
-    """
-    if isinstance(value, bool):
-        raise ValueError(f"settings.memory.{label} must be an integer")
-    if isinstance(value, str):
-        try:
-            value = int(value.strip())
-        except ValueError as exc:
-            raise ValueError(
-                f"settings.memory.{label} must be an integer, got {value!r}"
-            ) from exc
-    if not isinstance(value, (int, float)):
-        raise ValueError(f"settings.memory.{label} must be an integer")
-    if isinstance(value, float) and not value.is_integer():
-        raise ValueError(f"settings.memory.{label} must be an integer")
-    return int(value)
 
 
 def validate_connection(connection: RedisConnectionSettings) -> None:
@@ -1131,26 +1090,31 @@ class InMemoryRoutingStateStore(RoutingStateStore):
                 return MemoryStatus("conflict", f"version {current}")
             if stored is None and expected_version != 0:
                 return MemoryStatus("conflict", "record disappeared")
-            preserve = stored is not None and all(
-                getattr(stored[0], name) == getattr(state, name)
-                for name in (
-                    "generation",
-                    "mode",
-                    "kind",
-                    "reason",
-                    "event_id",
-                    "fingerprint",
-                    "action_token",
-                    "reset",
+            keep = (
+                stored
+                if stored is not None
+                and all(
+                    getattr(stored[0], name) == getattr(state, name)
+                    for name in (
+                        "generation",
+                        "mode",
+                        "kind",
+                        "reason",
+                        "event_id",
+                        "fingerprint",
+                        "action_token",
+                        "reset",
+                    )
                 )
+                else None
             )
             now = self._clock()
             self._records[key] = (
                 _limit_state(state, self._config).set_version(
                     current + 1,
-                    stored[0].updated_at if preserve else now,
+                    keep[0].updated_at if keep is not None else now,
                 ),
-                stored[1] if preserve else now + self._config.ttl_seconds,
+                keep[1] if keep is not None else now + self._config.ttl_seconds,
             )
             self._prune()
             return MemoryStatus("written")
@@ -1777,7 +1741,7 @@ def resolve_memory(
         )
     same = previous is not None and previous.generation == generation
     base = previous if same else None
-    unique = {}
+    unique: Dict[str, Any] = {}
     for item in getattr(request, "activity", ()):
         unique.setdefault(_event_token(item), item)
     tokens = tuple(unique)
@@ -1851,7 +1815,7 @@ def resolve_memory(
     retired = previous.retired_generations if previous else ()
     if previous and not same and previous.generation:
         retired = _bounded(retired + (previous.generation,), config.max_events)
-    for item, token in zip(activity[start:], tokens[start:]):
+    for item, token in zip(activity[start:], tokens[start:], strict=True):
         if token in history:
             continue
         produced = None
@@ -2288,13 +2252,16 @@ def remember_decision(
             return _result("conflict", resolved.status.detail or "causal history")
         record = resolved.state
         if not reliable:
+            # The test above answered "skipped" for a record that was
+            # missing, so this one is there — unless a caller reached this
+            # branch of its own, and then nothing has been retired yet.
+            retired = (
+                stored.retired_generations + (stored.generation,) if stored else ()
+            )
             record = SessionRoutingState(
                 generation=generation,
                 reset=True,
-                retired_generations=_bounded(
-                    stored.retired_generations + (stored.generation,),
-                    config.max_events,
-                ),
+                retired_generations=_bounded(retired, config.max_events),
                 context_id=_context_id(request),
             )
         if record is None:

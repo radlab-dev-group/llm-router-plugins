@@ -36,11 +36,10 @@ import hashlib
 import json
 import math
 import time
-
 from collections import Counter, defaultdict
 from dataclasses import replace as _replace_config
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, DefaultDict, Dict, List, Optional
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.classifier import (
     CLASS_ROUTED_MODES,
@@ -137,8 +136,8 @@ def load_cases(path, config, split):
     ):
         raise ValueError("Expected schema_version=1 and a cases list")
     seen = set()
-    sequence_splits = {}
-    session_splits = {}
+    sequence_splits: Dict[str, str] = {}
+    session_splits: Dict[str, str] = {}
     parser = CodexPayloadParser(max_chars=config.classify_max_chars)
     cases = []
     for case in data["cases"]:
@@ -343,12 +342,15 @@ def summarize(records, prediction):
     count = len(scored)
     correct_modes = 0
     correct_models = 0
-    modes = defaultdict(Counter)
-    models = defaultdict(Counter)
-    confusion = defaultdict(Counter)
-    mode_confusion = defaultdict(Counter)
-    sources = Counter()
-    fallback_reasons = Counter()
+    # The four are counters because a mode or a model that was never
+    # expected still has to be readable: `Counter` answers 0 for a key it
+    # has not seen, where a dict would raise on `counts["predicted"]`.
+    modes: DefaultDict[str, Any] = defaultdict(Counter)
+    models: DefaultDict[str, Any] = defaultdict(Counter)
+    confusion: DefaultDict[str, Any] = defaultdict(Counter)
+    mode_confusion: DefaultDict[str, Any] = defaultdict(Counter)
+    sources: Counter = Counter()
+    fallback_reasons: Counter = Counter()
     fallbacks = 0
     for record in scored:
         result = record[prediction]
@@ -584,7 +586,11 @@ def evaluate(config, cases, router=None):
 
 
 def _variant(
-    config: CodexRoutingConfig, mode: str, source: str, started: float, reason=None
+    config: CodexRoutingConfig,
+    mode: str,
+    source: str,
+    started: float,
+    reason: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Snapshot one variant's answer, with the model mapped back from the mode."""
     return {

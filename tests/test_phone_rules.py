@@ -5,21 +5,13 @@ Run with:
     pytest tests/test_phone_rules.py -v
 """
 
-import os  # noqa: E402
-import sys  # noqa: E402
+import pytest  # noqa: F401
 
-sys.path.insert(
-    0, os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-)  # noqa: E402
-
-import pytest  # noqa: F401,E402
-
-
-from llm_router_plugins.maskers.fast_masker.rules.phone_rule import (  # noqa: E402
-    PhoneRule,  # noqa: E402,E501
-)
 from llm_router_plugins.maskers.fast_masker.rules.phone_international_rule import (
     PhoneInternationalRule,
+)
+from llm_router_plugins.maskers.fast_masker.rules.phone_rule import (
+    PhoneRule,
 )
 
 # ---------------------------------------------------------------------------

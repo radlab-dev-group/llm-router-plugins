@@ -1,24 +1,152 @@
 name: CI
 
-# The full test suite on every branch push and again on the merge into main.
-# One matrix cell per supported interpreter: the package pins 3.10+ and is
-# exercised on the newest two interpreters, so a change that leans on a
-# removed stdlib behaviour or an interpreter-specific quirk is caught on
-# the version a deployment is most likely to run.
+# Four jobs, and what each one is for.
+#
+#   lint    The tools whose configuration lives in pyproject.toml, over the
+#           whole tree, and all four gate outright.  bandit joined by moving its
+#           23 LOW findings to the lines they describe, and mypy joined by
+#           clearing the 403 errors a clean strict config reported across 77 of
+#           the 139 modules.  pylint gates on a number rather than on a clean
+#           report, because it describes a backlog the package carries by design
+#           (9.53/10 across 139 modules) and a gate that was red on the day it
+#           was written is a gate nobody reads.  ruff and black also run as
+#           pre-commit hooks over the staged files, so a contributor who
+#           installed the extra meets the two that gate outright before the
+#           push; the three that follow are too slow or too noisy to ask that of
+#           a commit.
+#   build   `python -m build` and `twine check --strict`, then the two things
+#           neither of them can see: the resource JSONs MANIFEST.in asks for and
+#           the .version file setup.py reads for its version.
+#   tests   One cell per interpreter the package claims.  python_requires is
+#           >=3.10 and the matrix stopped at 3.12, so nothing ever checked the
+#           floor the metadata declared.
+#   redis   The eighteen Redis integration tests in test_codex_routing_state.py
+#           opt in with CODEX_ROUTING_REDIS_URL and were skipped in every cell
+#           above.  One cell provides the server.
 on:
   push:
     branches: ["**"]
   pull_request:
     branches: [main]
 
+# Every push to every branch used to start all of the above, and a branch that
+# is worked on in sequence paid for each run in full.  main keeps its runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  test:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            setup.py
+            pyproject.toml
+
+      - name: Install the package and the tools
+        # The extras are not optional for a linter.  ruff, pylint and mypy all
+        # follow imports into the package, so a tree installed without `ml`,
+        # `agentic-knowledge` and `rag` leaves half its modules unresolved and
+        # reports the other half on missing imports: the RAG engine imports
+        # langchain and langchain_community behind a guard the linters still
+        # read, and without the extra every import behind that guard comes back
+        # unresolved and, in pylint's reading, every name possibly unbound.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,agentic-knowledge,ml,rag]"
+
+      # The first two read the whole tree; the three after them read the
+      # package.  pylint cannot be handed tests/ or scripts/ - neither has an
+      # __init__.py, so it emits F0010 for each and the score comes back 0.00 -
+      # and bandit is pointed at the package for a better reason: it is what
+      # ships.
+      - name: ruff
+        run: ruff check .
+
+      - name: black
+        run: black --check .
+
+      - name: pylint (the score is the gate)
+        # No flags on the command: the floor, the interpreter version the score
+        # is read against and the stats-file switch are all in [tool.pylint]
+        # now, so this is the command a developer runs and the config says what
+        # it means.  The gate is the score, because --fail-under replaces
+        # pylint's message exit code rather than adding to it
+        # (pylint/lint/run.py), and the report is 139 modules and 124
+        # broad-exception-caught, so the exit code alone could only ever be the
+        # message bitmask.
+        run: pylint llm_router_plugins
+
+      - name: bandit
+        # -c pyproject.toml is not optional: bandit looks for its configuration
+        # under the paths it is given, so scanning a subdirectory never sees the
+        # table at the repository root.  No -ll either.  It used to carry the 23
+        # LOW findings past the gate, which meant a 24th would have been
+        # invisible too; each of the 23 is annotated at its own line now, with
+        # the reason beside it, so the gate is bandit's default and a new LOW
+        # finding is a red job rather than a quiet one.  What stays in
+        # [tool.bandit]'s skips is the other kind - B101's five asserts and the
+        # eleven try/except that passes or continues over an optional import -
+        # which is a statement about the layer and not about a line.
+        run: bandit -q -r llm_router_plugins -c pyproject.toml
+
+      - name: mypy
+        # [tool.mypy] keeps `strict = true` and switches off four of its rules,
+        # each with the count it accounted for written beside it.  The tree was
+        # 403 errors on a clean strict config and 77 of the 139 modules carried
+        # some of them; it is zero now, so the run gates rather than reports and
+        # `continue-on-error` is off.  Three and a half minutes over 139
+        # modules, which is also why it is not a pre-commit hook.
+        run: mypy llm_router_plugins
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the sdist and the wheel
+        # Isolated, so what is checked is what a `pip install` of the archive
+        # gets rather than what this runner's setuptools happens to produce - and
+        # so the [build-system] floor decides which setuptools runs and not the
+        # one installed beside the package.  It ends on the file list and nothing
+        # else: the four "License classifiers are deprecated" lines it used to
+        # end on went with the classifier, in favour of the SPDX `license` string
+        # setuptools 77 reads.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine
+          python -m build
+
+      - name: twine check
+        run: twine check --strict dist/*
+
+      - name: The archives carry the resources and the version file
+        # twine check reads the metadata and never the file list, so the file
+        # list is read back out of the archives.  A distribution missing either
+        # installs cleanly and fails at the first config load on the machine
+        # that unpacked it, which is one step further from the commit that
+        # caused it than this is.
+        run: python3 scripts/packaging/check_archive.py
+
+  tests:
     name: tests (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.14"]
+        python-version: ["3.10", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@v4
 
@@ -33,13 +161,56 @@ jobs:
       - name: Install package and test dependencies
         # Declared metadata only: the core dependencies plus the
         # agentic-knowledge and ml extras the suites exercise.  If a module
-        # starts importing a package that is not declared, this step fails
-        # here instead of at collection.  The Redis-backed integration tests
-        # stay skipped on purpose — they opt in with CODEX_ROUTING_REDIS_URL
-        # and belong in a service job, not here.
+        # starts importing a package that is not declared, this step fails here
+        # instead of at collection.  The Redis-backed integration tests stay
+        # skipped on purpose - they opt in with CODEX_ROUTING_REDIS_URL and
+        # belong in the job below.
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[agentic-knowledge,ml]" pytest
 
       - name: Run the test suite
+        run: python -m pytest tests/ -q -rs
+
+  tests-redis:
+    name: tests (redis, py3.12)
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Read once at import time, at the top of the Redis section of
+      # test_codex_routing_state.py, so it has to be in the environment before
+      # pytest collects - which is what a job-level env is for.  Without it the
+      # eighteen integration tests skip and the job proves nothing the job above
+      # did not.
+      CODEX_ROUTING_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            setup.py
+            requirements-extra.txt
+
+      - name: Install package and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[agentic-knowledge,ml]" pytest
+
+      - name: Run the test suite against the service
+        # The whole suite rather than only the Redis file, because the number to
+        # watch is the skip count: one skip instead of nineteen - the
+        # debug-dump capture test, which needs a directory nothing sets - and
+        # the eighteen integration tests passing against a real server.
         run: python -m pytest tests/ -q -rs

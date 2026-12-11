@@ -55,10 +55,17 @@ import json
 import os
 import pathlib
 import re
-
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, ClassVar, Dict, Mapping, Optional, Tuple
 
+from llm_router_plugins.constants import MAIN_ENV_PREFIX
+from llm_router_plugins.utils.config_primitives import (
+    boolean,
+    fraction,
+    non_negative,
+    positive,
+    positive_number,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge.learning import (
     LearningConfig,
 )
@@ -127,8 +134,9 @@ DEFAULT_DOC_EXCLUDED_DIRS: Tuple[str, ...] = (
     "site",
 )
 
-#: Prefix of every environment variable this plugin reads.
-AGENTIC_KNOWLEDGE_ENV_PREFIX = "LLM_ROUTER_KNOWLEDGE_AGENTIC_"
+#: Prefix of every environment variable this plugin reads.  Composed from the
+#: root prefix, so that the layer's own name is the only part it states.
+AGENTIC_KNOWLEDGE_ENV_PREFIX = f"{MAIN_ENV_PREFIX}KNOWLEDGE_AGENTIC_"
 
 #: Empty means "ask the client library", which resolves its own default
 #: (``api``, or ``SSE_API_PREFIX``) — see :meth:`KnowledgeStore._ensure_client`.
@@ -227,7 +235,7 @@ _DOCS_SUFFIX = "docs"
 
 def is_collection_of(
     name: str, prefix: str, layout: str = COLLECTION_LAYOUT_SPLIT
-) -> bool:
+) -> Optional[str]:
     """
     Whether a collection *name* belongs to this plugin under *prefix*.
 
@@ -832,7 +840,7 @@ class AgenticKnowledgeConfig:
                 f"got {strategy!r}"
             )
         config = cls(
-            enabled=_boolean(data.get("enabled", True), "enabled"),
+            enabled=boolean(data.get("enabled", True), "enabled"),
             adapters=tuple(
                 _string_list(data.get("adapters", ["codex"]), "adapters")
             ),
@@ -847,109 +855,105 @@ class AgenticKnowledgeConfig:
             scope_strategy=strategy,
             scope_overrides=_overrides(scope.get("overrides", {})),
             scope_default=str(scope.get("default", "") or ""),
-            read_enabled=_boolean(read.get("enabled", True), "read.enabled"),
-            read_timeout_seconds=_positive_float(
+            read_enabled=boolean(read.get("enabled", True), "read.enabled"),
+            read_timeout_seconds=positive_number(
                 read.get("timeout_seconds", _DEFAULT_READ_TIMEOUT_SECONDS),
                 "read.timeout_seconds",
             ),
-            min_similarity=_fraction(
+            min_similarity=fraction(
                 read.get("min_similarity", _DEFAULT_MIN_SIMILARITY),
                 "read.min_similarity",
             ),
-            hybrid_search=_boolean(
+            hybrid_search=boolean(
                 read.get("hybrid_search", _DEFAULT_HYBRID_SEARCH),
                 "read.hybrid_search",
             ),
-            rerank_results=_boolean(
+            rerank_results=boolean(
                 read.get("rerank_results", _DEFAULT_RERANK_RESULTS),
                 "read.rerank_results",
             ),
-            fts_only_min_identifier_share=_fraction(
+            fts_only_min_identifier_share=fraction(
                 read.get(
                     "fts_only_min_identifier_share",
                     _DEFAULT_FTS_ONLY_MIN_IDENTIFIER_SHARE,
                 ),
                 "read.fts_only_min_identifier_share",
             ),
-            rerank_when_contested=_boolean(
+            rerank_when_contested=boolean(
                 read.get(
                     "rerank_when_contested",
                     _DEFAULT_RERANK_WHEN_CONTESTED,
                 ),
                 "read.rerank_when_contested",
             ),
-            rerank_contested_gap=_fraction(
+            rerank_contested_gap=fraction(
                 read.get(
                     "rerank_contested_gap",
                     _DEFAULT_RERANK_CONTESTED_GAP,
                 ),
                 "read.rerank_contested_gap",
             ),
-            rerank_top_k=_positive(
+            rerank_top_k=positive(
                 read.get("rerank_top_k", _DEFAULT_RERANK_TOP_K),
                 "read.rerank_top_k",
             ),
-            cache_ttl_seconds=_positive(
+            cache_ttl_seconds=positive(
                 read.get("cache_ttl_seconds", _DEFAULT_CACHE_TTL_SECONDS),
                 "read.cache_ttl_seconds",
             ),
-            max_lookups_per_generation=_positive(
+            max_lookups_per_generation=positive(
                 read.get("max_lookups_per_generation", _DEFAULT_MAX_LOOKUPS),
                 "read.max_lookups_per_generation",
             ),
-            write_enabled=_boolean(write.get("enabled", True), "write.enabled"),
+            write_enabled=boolean(write.get("enabled", True), "write.enabled"),
             stream_key=str(write.get("stream_key", _DEFAULT_STREAM_KEY))
             or _DEFAULT_STREAM_KEY,
-            max_stream_len=_positive(
+            max_stream_len=positive(
                 write.get("max_stream_len", _DEFAULT_MAX_STREAM_LEN),
                 "write.max_stream_len",
             ),
-            dedup_ttl_seconds=_positive(
+            dedup_ttl_seconds=positive(
                 write.get("dedup_ttl_seconds", _DEFAULT_DEDUP_TTL_SECONDS),
                 "write.dedup_ttl_seconds",
             ),
-            max_patch_chars=_positive(
+            max_patch_chars=positive(
                 write.get("max_patch_chars", _DEFAULT_MAX_PATCH_CHARS),
                 "write.max_patch_chars",
             ),
-            index_masking_enabled=_boolean(
+            index_masking_enabled=boolean(
                 write.get("index_masking_enabled", False),
                 "write.index_masking_enabled",
             ),
-            task_solutions_enabled=_boolean(
+            task_solutions_enabled=boolean(
                 write.get("task_solutions_enabled", False),
                 "write.task_solutions_enabled",
             ),
-            tool_recipes_enabled=_boolean(
+            tool_recipes_enabled=boolean(
                 write.get("tool_recipes_enabled", False),
                 "write.tool_recipes_enabled",
             ),
-            archive_enabled=_boolean(
-                archive.get("enabled", True), "archive.enabled"
-            ),
-            archive_max_chunk_chars=_positive(
+            archive_enabled=boolean(archive.get("enabled", True), "archive.enabled"),
+            archive_max_chunk_chars=positive(
                 archive.get("max_chunk_chars", _DEFAULT_ARCHIVE_CHUNK_CHARS),
                 "write.archive.max_chunk_chars",
             ),
-            archive_ttl_seconds=_positive(
+            archive_ttl_seconds=positive(
                 archive.get("ttl_seconds", _DEFAULT_ARCHIVE_TTL_SECONDS),
                 "write.archive.ttl_seconds",
             ),
-            feedback_push_interval_seconds=_positive(
+            feedback_push_interval_seconds=positive(
                 write.get(
                     "feedback_push_interval_seconds",
                     _DEFAULT_FEEDBACK_PUSH_INTERVAL_SECONDS,
                 ),
                 "write.feedback_push_interval_seconds",
             ),
-            supersede_after_days=_non_negative(
+            supersede_after_days=non_negative(
                 write.get("supersede_after_days", _DEFAULT_SUPERSEDE_AFTER_DAYS),
                 "write.supersede_after_days",
             ),
-            docs_enabled=_boolean(docs.get("enabled", True), "docs.enabled"),
-            docs_auto_index=_boolean(
-                docs.get("auto_index", True), "docs.auto_index"
-            ),
+            docs_enabled=boolean(docs.get("enabled", True), "docs.enabled"),
+            docs_auto_index=boolean(docs.get("auto_index", True), "docs.auto_index"),
             docs_patterns=_string_list(
                 docs.get("patterns", DEFAULT_DOC_PATTERNS), "docs.patterns"
             ),
@@ -957,47 +961,47 @@ class AgenticKnowledgeConfig:
                 docs.get("excluded_dirs", DEFAULT_DOC_EXCLUDED_DIRS),
                 "docs.excluded_dirs",
             ),
-            docs_max_files=_positive(
+            docs_max_files=positive(
                 docs.get("max_files", _DEFAULT_DOC_MAX_FILES), "docs.max_files"
             ),
-            docs_max_file_bytes=_positive(
+            docs_max_file_bytes=positive(
                 docs.get("max_file_bytes", _DEFAULT_DOC_MAX_FILE_BYTES),
                 "docs.max_file_bytes",
             ),
-            docs_max_total_bytes=_positive(
+            docs_max_total_bytes=positive(
                 docs.get("max_total_bytes", _DEFAULT_DOC_MAX_TOTAL_BYTES),
                 "docs.max_total_bytes",
             ),
-            docs_rescan_interval_seconds=_non_negative(
+            docs_rescan_interval_seconds=non_negative(
                 docs.get(
                     "rescan_interval_seconds", _DEFAULT_DOC_RESCAN_INTERVAL_SECONDS
                 ),
                 "docs.rescan_interval_seconds",
             ),
-            docs_state_ttl_seconds=_positive(
+            docs_state_ttl_seconds=positive(
                 docs.get("state_ttl_seconds", _DEFAULT_DOC_STATE_TTL_SECONDS),
                 "docs.state_ttl_seconds",
             ),
-            doc_context_enabled=_boolean(
+            doc_context_enabled=boolean(
                 docs.get("context_enabled", _DEFAULT_DOC_CONTEXT_ENABLED),
                 "docs.context_enabled",
             ),
-            doc_context_max_chars=_positive(
+            doc_context_max_chars=positive(
                 docs.get("context_max_chars", _DEFAULT_DOC_CONTEXT_CHARS),
                 "docs.context_max_chars",
             ),
-            doc_context_ttl_seconds=_positive(
+            doc_context_ttl_seconds=positive(
                 docs.get("context_ttl_seconds", _DEFAULT_DOC_CONTEXT_TTL_SECONDS),
                 "docs.context_ttl_seconds",
             ),
-            escalation_enabled=_boolean(
+            escalation_enabled=boolean(
                 escalation.get("enabled", False), "escalation.enabled"
             ),
-            loop_threshold=_positive(
+            loop_threshold=positive(
                 escalation.get("loop_threshold", _DEFAULT_LOOP_THRESHOLD),
                 "escalation.loop_threshold",
             ),
-            strong_recipe_score=_fraction(
+            strong_recipe_score=fraction(
                 escalation.get("strong_recipe_score", _DEFAULT_STRONG_RECIPE_SCORE),
                 "escalation.strong_recipe_score",
             ),
@@ -1040,15 +1044,15 @@ class AgenticKnowledgeConfig:
         """
         prefix = self._ENV_PREFIX
         for name, target, cast in (
-            ("ENABLED", "enabled", _boolean),
-            ("READ_ENABLED", "read_enabled", _boolean),
-            ("WRITE_ENABLED", "write_enabled", _boolean),
-            ("INDEX_MASKING_ENABLED", "index_masking_enabled", _boolean),
-            ("ESCALATION_ENABLED", "escalation_enabled", _boolean),
-            ("LEARNING_ENABLED", "learning_enabled", _boolean),
-            ("ARCHIVE_ENABLED", "archive_enabled", _boolean),
-            ("TASK_SOLUTIONS_ENABLED", "task_solutions_enabled", _boolean),
-            ("TOOL_RECIPES_ENABLED", "tool_recipes_enabled", _boolean),
+            ("ENABLED", "enabled", boolean),
+            ("READ_ENABLED", "read_enabled", boolean),
+            ("WRITE_ENABLED", "write_enabled", boolean),
+            ("INDEX_MASKING_ENABLED", "index_masking_enabled", boolean),
+            ("ESCALATION_ENABLED", "escalation_enabled", boolean),
+            ("LEARNING_ENABLED", "learning_enabled", boolean),
+            ("ARCHIVE_ENABLED", "archive_enabled", boolean),
+            ("TASK_SOLUTIONS_ENABLED", "task_solutions_enabled", boolean),
+            ("TOOL_RECIPES_ENABLED", "tool_recipes_enabled", boolean),
             # The engine's own character set: an env prefix is reduced to a
             # collection-name fragment, not merely checked for emptiness, or
             # a hyphen from the environment would reach a creation the engine
@@ -1063,7 +1067,7 @@ class AgenticKnowledgeConfig:
             ("SSE_API_TOKEN", "sse_token", _text),
             ("SSE_API_USERNAME", "sse_username", _text),
             ("SSE_API_PASSWORD", "sse_password", _text),
-            ("SSE_VERIFY", "sse_verify", _boolean),
+            ("SSE_VERIFY", "sse_verify", boolean),
         ):
             raw = _env_override(prefix, name)
             if raw is None:
@@ -1074,63 +1078,63 @@ class AgenticKnowledgeConfig:
         # what they return, and unpacking a heterogeneous literal makes mypy
         # hold the first entry's type for the whole loop.
         casts: Tuple[Tuple[str, str, Callable[[Any, str], Any]], ...] = (
-            ("SSE_API_TIMEOUT", "sse_timeout_seconds", _positive_float),
-            ("READ_TIMEOUT_SECONDS", "read_timeout_seconds", _positive_float),
+            ("SSE_API_TIMEOUT", "sse_timeout_seconds", positive_number),
+            ("READ_TIMEOUT_SECONDS", "read_timeout_seconds", positive_number),
             (
                 "SSE_IGNORE_LANGUAGE_DETECT",
                 "sse_ignore_language_detect",
-                _boolean,
+                boolean,
             ),
-            ("MIN_SIMILARITY", "min_similarity", _fraction),
-            ("HYBRID_SEARCH", "hybrid_search", _boolean),
-            ("RERANK_RESULTS", "rerank_results", _boolean),
-            ("RERANK_WHEN_CONTESTED", "rerank_when_contested", _boolean),
-            ("RERANK_CONTESTED_GAP", "rerank_contested_gap", _fraction),
-            ("RERANK_TOP_K", "rerank_top_k", _positive),
-            ("CACHE_TTL_SECONDS", "cache_ttl_seconds", _positive),
+            ("MIN_SIMILARITY", "min_similarity", fraction),
+            ("HYBRID_SEARCH", "hybrid_search", boolean),
+            ("RERANK_RESULTS", "rerank_results", boolean),
+            ("RERANK_WHEN_CONTESTED", "rerank_when_contested", boolean),
+            ("RERANK_CONTESTED_GAP", "rerank_contested_gap", fraction),
+            ("RERANK_TOP_K", "rerank_top_k", positive),
+            ("CACHE_TTL_SECONDS", "cache_ttl_seconds", positive),
             (
                 "FTS_ONLY_MIN_IDENTIFIER_SHARE",
                 "fts_only_min_identifier_share",
-                _fraction,
+                fraction,
             ),
             (
                 "FEEDBACK_PUSH_INTERVAL_SECONDS",
                 "feedback_push_interval_seconds",
-                _positive,
+                positive,
             ),
-            ("SUPERSEDE_AFTER_DAYS", "supersede_after_days", _non_negative),
-            ("MAX_LOOKUPS_PER_GENERATION", "max_lookups_per_generation", _positive),
-            ("MAX_STREAM_LEN", "max_stream_len", _positive),
-            ("DEDUP_TTL_SECONDS", "dedup_ttl_seconds", _positive),
-            ("MAX_PATCH_CHARS", "max_patch_chars", _positive),
-            ("ARCHIVE_MAX_CHUNK_CHARS", "archive_max_chunk_chars", _positive),
-            ("ARCHIVE_TTL_SECONDS", "archive_ttl_seconds", _positive),
-            ("DOCS_ENABLED", "docs_enabled", _boolean),
-            ("DOCS_AUTO_INDEX", "docs_auto_index", _boolean),
-            ("DOCS_MAX_FILES", "docs_max_files", _positive),
-            ("DOCS_MAX_FILE_BYTES", "docs_max_file_bytes", _positive),
-            ("DOCS_MAX_TOTAL_BYTES", "docs_max_total_bytes", _positive),
+            ("SUPERSEDE_AFTER_DAYS", "supersede_after_days", non_negative),
+            ("MAX_LOOKUPS_PER_GENERATION", "max_lookups_per_generation", positive),
+            ("MAX_STREAM_LEN", "max_stream_len", positive),
+            ("DEDUP_TTL_SECONDS", "dedup_ttl_seconds", positive),
+            ("MAX_PATCH_CHARS", "max_patch_chars", positive),
+            ("ARCHIVE_MAX_CHUNK_CHARS", "archive_max_chunk_chars", positive),
+            ("ARCHIVE_TTL_SECONDS", "archive_ttl_seconds", positive),
+            ("DOCS_ENABLED", "docs_enabled", boolean),
+            ("DOCS_AUTO_INDEX", "docs_auto_index", boolean),
+            ("DOCS_MAX_FILES", "docs_max_files", positive),
+            ("DOCS_MAX_FILE_BYTES", "docs_max_file_bytes", positive),
+            ("DOCS_MAX_TOTAL_BYTES", "docs_max_total_bytes", positive),
             (
                 "DOCS_RESCAN_INTERVAL_SECONDS",
                 "docs_rescan_interval_seconds",
-                _non_negative,
+                non_negative,
             ),
-            ("DOCS_STATE_TTL_SECONDS", "docs_state_ttl_seconds", _positive),
-            ("DOCS_CONTEXT_ENABLED", "doc_context_enabled", _boolean),
-            ("DOCS_CONTEXT_MAX_CHARS", "doc_context_max_chars", _positive),
+            ("DOCS_STATE_TTL_SECONDS", "docs_state_ttl_seconds", positive),
+            ("DOCS_CONTEXT_ENABLED", "doc_context_enabled", boolean),
+            ("DOCS_CONTEXT_MAX_CHARS", "doc_context_max_chars", positive),
             (
                 "DOCS_CONTEXT_TTL_SECONDS",
                 "doc_context_ttl_seconds",
-                _positive,
+                positive,
             ),
-            ("LOOP_THRESHOLD", "loop_threshold", _positive),
-            ("STRONG_RECIPE_SCORE", "strong_recipe_score", _fraction),
+            ("LOOP_THRESHOLD", "loop_threshold", positive),
+            ("STRONG_RECIPE_SCORE", "strong_recipe_score", fraction),
         )
-        for name, target, cast in casts:
-            raw = _env_override(prefix, name)
+        for env_name, attribute, coerce in casts:
+            raw = _env_override(prefix, env_name)
             if raw is None:
                 continue
-            setattr(self, target, cast(raw, f"{prefix}{name}"))
+            setattr(self, attribute, coerce(raw, f"{prefix}{env_name}"))
         raw_scores = _env_override(prefix, "STRONG_RECIPE_SCORES")
         if raw_scores is not None:
             # The label names the variable, as every other cast here does: an
@@ -1663,7 +1667,7 @@ def _modes(raw: Any) -> Dict[str, ModePolicy]:
         )
         policies[str(name)] = ModePolicy(
             name=str(name),
-            max_chars=_positive(
+            max_chars=positive(
                 value.get("max_chars", _DEFAULT_MAX_CHARS), f"modes.{name}.max_chars"
             ),
             sources=_sources(value.get("sources", ()), name, mode_match),
@@ -1699,7 +1703,7 @@ def _sources(
             SourcePolicy(
                 category=str(entry.get("category", "")),
                 weight=float(entry.get("weight", 1.0)),
-                max_items=_positive(
+                max_items=positive(
                     entry.get("max_items", 3), f"modes.{mode}.sources.max_items"
                 ),
                 phases=_phase_names(
@@ -1774,7 +1778,7 @@ def _score_map(value: Any, label: str) -> Dict[str, Optional[float]]:
     merged = dict(_DEFAULT_STRONG_RECIPE_SCORES)
     for scale, raw in value.items():
         key = str(scale)
-        merged[key] = None if raw is None else _fraction(raw, f"{label}[{key}]")
+        merged[key] = None if raw is None else fraction(raw, f"{label}[{key}]")
     return merged
 
 
@@ -1782,8 +1786,8 @@ def _parse_json_map(raw: str, label: str) -> Dict[str, Any]:
     """Read a JSON object out of an environment variable."""
     try:
         decoded = json.loads(raw)
-    except ValueError:
-        raise ValueError(f"{label} must be a JSON object, got {raw!r}")
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a JSON object, got {raw!r}") from exc
     if not isinstance(decoded, dict):
         raise ValueError(f"{label} must be a JSON object, got {raw!r}")
     return decoded
@@ -1809,15 +1813,15 @@ def _worker_from_env(worker: WorkerSettings, prefix: str) -> WorkerSettings:
     for name, target, cast in (
         ("WORKER_GROUP", "group", _text),
         ("WORKER_CONSUMER", "consumer", _text),
-        ("WORKER_BATCH", "batch", _positive),
-        ("WORKER_BLOCK_MS", "block_ms", _positive),
+        ("WORKER_BATCH", "batch", positive),
+        ("WORKER_BLOCK_MS", "block_ms", positive),
         ("SSE_EMBEDDER", "embedder", _text),
         ("SSE_RERANKER", "reranker", _text),
         ("SSE_INDEX_TYPE", "index_type", _text),
-        ("SSE_CHUNK_TOKENS", "chunk_tokens", _non_negative),
-        ("SSE_CHUNK_OVERLAP", "chunk_overlap", _non_negative),
-        ("RETENTION_INTERVAL_SECONDS", "retention_interval_seconds", _non_negative),
-        ("MAX_PENDING", "max_pending", _positive),
+        ("SSE_CHUNK_TOKENS", "chunk_tokens", non_negative),
+        ("SSE_CHUNK_OVERLAP", "chunk_overlap", non_negative),
+        ("RETENTION_INTERVAL_SECONDS", "retention_interval_seconds", non_negative),
+        ("MAX_PENDING", "max_pending", positive),
     ):
         raw = _env_override(prefix, name)
         if raw is None:
@@ -1840,67 +1844,6 @@ def _worker_from_env(worker: WorkerSettings, prefix: str) -> WorkerSettings:
             f"smaller than SSE_CHUNK_TOKENS ({settings.chunk_tokens})"
         )
     return settings
-
-
-def _boolean(value: Any, label: str) -> bool:
-    """Read a boolean from config or environment."""
-    if isinstance(value, bool):
-        return value
-    text = str(value).strip().lower()
-    if text in ("1", "true", "yes", "on"):
-        return True
-    if text in ("0", "false", "no", "off"):
-        return False
-    raise ValueError(f"{label} must be a boolean, got {value!r}")
-
-
-def _positive(value: Any, label: str) -> int:
-    """Read a strictly positive integer."""
-    number = _number(value, label)
-    if int(number) <= 0:
-        raise ValueError(f"{label} must be a positive integer, got {value!r}")
-    return int(number)
-
-
-def _positive_float(value: Any, label: str) -> float:
-    """
-    Read a strictly positive duration.
-
-    A separate cast because a timeout is not a count: reading ``1.5`` as an
-    integer quietly makes it ``1``, and reading a deliberate ``0.5`` makes it
-    ``0`` and then an error, so the sub-second budgets a request path actually
-    wants would be the one thing the configuration refused to say.
-    """
-    number = _number(value, label)
-    if float(number) <= 0:
-        raise ValueError(f"{label} must be a positive number, got {value!r}")
-    return float(number)
-
-
-def _non_negative(value: Any, label: str) -> int:
-    """Read an integer that may be zero."""
-    number = _number(value, label)
-    if int(number) < 0:
-        raise ValueError(f"{label} must not be negative, got {value!r}")
-    return int(number)
-
-
-def _fraction(value: Any, label: str) -> float:
-    """Read a float in ``[0, 1]``."""
-    number = _number(value, label)
-    if not 0.0 <= float(number) <= 1.0:
-        raise ValueError(f"{label} must be in [0, 1], got {value!r}")
-    return float(number)
-
-
-def _number(value: Any, label: str) -> float:
-    """Coerce a config or environment value to a real number."""
-    if isinstance(value, bool):
-        raise ValueError(f"{label} must be a number, got {value!r}")
-    try:
-        return float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be a number, got {value!r}") from exc
 
 
 def _text(value: Any, label: str) -> str:

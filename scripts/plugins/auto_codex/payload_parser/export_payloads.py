@@ -83,14 +83,19 @@ from extract_payloads import iter_requests, pair_with_decisions  # noqa: E402
 
 from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     config as codex_config,
+)
+from llm_router_plugins.utils.routing.agentic_routing.codex import (  # noqa: E402
     plugin as codex_plugin,
+)
+from llm_router_plugins.utils.routing.constants import (  # noqa: E402
+    AGENTIC_CODEX_ROUTING_PREFIX,
 )
 
 #: Where the per-request documents are written by default.
 DEFAULT_OUTPUT_ROOT = REPO_ROOT / "agents-conversation" / "codex" / "payloads"
 
 #: Environment switch for the embedding layer of the plugin.
-SEMANTIC_ENV = "LLM_ROUTER_ROUTING_SEMANTIC_AGENTIC_CODEX_SEMANTIC_ENABLED"
+SEMANTIC_ENV = f"{AGENTIC_CODEX_ROUTING_PREFIX}SEMANTIC_ENABLED"
 
 #: Name of one exported document.
 FILE_TEMPLATE = "codex_payload_{number:03d}.json"

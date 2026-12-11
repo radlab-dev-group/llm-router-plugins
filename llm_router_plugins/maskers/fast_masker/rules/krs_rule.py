@@ -10,7 +10,7 @@ its result (wrapped in ``{}``) is used instead of the static placeholder.
 """
 
 import re
-from typing import Optional, Callable, Tuple, List
+from typing import Callable, List, Optional, Tuple
 
 from llm_router_plugins.maskers.fast_masker.rules.base_rule import (
     BaseRule,
@@ -24,11 +24,7 @@ class KrsRule(BaseRule):
     Detects Polish KRS numbers, validates the checksum and masks them.
     """
 
-    _REGEX = (
-        r"(?<!\w)"
-        r"\d{10}"
-        r"(?!\w)"
-    )
+    _REGEX = r"(?<!\w)" r"\d{10}" r"(?!\w)"
 
     _PLACEHOLDER = "{{KRS}}"
 

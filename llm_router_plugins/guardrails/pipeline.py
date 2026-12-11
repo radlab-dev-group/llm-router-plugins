@@ -1,53 +1,47 @@
 """
 Executable pipeline for guardrail plugins.
 
-It works the same way as the masker pipeline: an ordered list of plugin
-identifiers is supplied, each plugin is registered (if not already), and then
-their ``apply`` methods are called sequentially on the payload.
+The resolution of the names it was given belongs to
+:class:`~llm_router_plugins.plugin_registry.PluginPipeline`.  What the guardrail
+layer does with the instances it resolved is ``apply``.
 """
 
-import logging
-from typing import Tuple, Dict
+from typing import Dict, Tuple
 
 from llm_router_plugins.guardrails.plugin_registrator import GuardrailRegistry
+from llm_router_plugins.plugin_registry import PluginPipeline
 
 
-class GuardrailPipeline:
+class GuardrailPipeline(PluginPipeline):
     """
-    Represents an executable pipeline of guardrail plugins.
+    Asks the guardrails in order and stops at the first refusal.
 
-    The pipeline is built from an ordered list of plugin identifiers.
-    Calling ``apply(payload, *args, **kwargs)`` will invoke each plugin's
-    ``apply`` method sequentially, passing the result of one as the input
-    to the next.
+    A guardrail does not transform the payload, it reads it: every guardrail is
+    asked about the payload the caller handed in rather than about the answer of
+    the one before it, so the order decides which refusal is reported and nothing
+    else.
     """
 
-    def __init__(self, plugin_names: list[str], logger: logging.Logger):
-        self._logger = logger
-
-        # Ensure every requested plugin is instantiated and cached.
-        for p_name in plugin_names:
-            GuardrailRegistry.register(name=p_name, logger=logger)
-
-        # Resolve the concrete plugin instances.
-        self._plugin_instances = [
-            GuardrailRegistry.get(name) for name in plugin_names
-        ]
+    _registry = GuardrailRegistry
 
     def apply(self, payload: Dict) -> Tuple[bool, Dict]:
         """
-        Execute the pipeline.
+        Ask every guardrail in order.
 
-        Args:
-            payload: Initial data passed to the first guardrail plugin.
-            *args, **kwargs: Additional arguments forwarded to each plugin's
-                ``apply`` method.
+        Parameters
+        ----------
+        payload : Dict
+            The data every guardrail evaluates.
 
-        Returns:
-            True when payload is satisfied, False otherwise.
+        Returns
+        -------
+        tuple
+            ``(True, {})`` when every guardrail approved the payload, or
+            ``(False, response)`` from the first that did not.  The second element
+            is that guardrail's own response, which is where its reason is read.
         """
-        for plugin in self._plugin_instances:
-            is_safe, message = plugin.apply(payload)
+        for guardrail in self._instances:
+            is_safe, message = guardrail.apply(payload)
             if not is_safe:
                 return False, message
         return True, {}

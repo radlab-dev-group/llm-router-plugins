@@ -35,7 +35,6 @@ import math
 import pathlib
 import random
 import sys
-
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -79,9 +78,7 @@ class _Point:
     holdout_escalation_recall: Optional[float] = None
 
 
-def _objective(
-    hit_rate: float, chars_per_turn: float, lam: float
-) -> float:
+def _objective(hit_rate: float, chars_per_turn: float, lam: float) -> float:
     """What the operator asked to maximize, in the plan's own terms."""
     return round(hit_rate - lam * chars_per_turn, 6)
 
@@ -176,7 +173,9 @@ def _apply(
     modes: Dict[str, Any] = {}
     for name, policy in config.modes.items():
         sources = tuple(
-            replace(source, weight=float(weights.get(source.category, source.weight)))
+            replace(
+                source, weight=float(weights.get(source.category, source.weight))
+            )
             for source in policy.sources
         )
         modes[name] = replace(policy, sources=sources)
@@ -208,7 +207,7 @@ def _holdout_names(
     a grid, and a point chosen by a coin cannot be reported as a measurement.
     """
     names = [str(session.get("id") or "") for session in sessions]
-    known = {name for name in names}
+    known = set(names)
     chosen = {str(name) for name in holdout_ids}
     unknown = sorted(chosen - known)
     if unknown:
@@ -331,12 +330,12 @@ def tune(
         seed=seed,
     )
     calibration = [
-        session for session in sessions
+        session
+        for session in sessions
         if str(session.get("id") or "") not in holdout
     ]
     held = [
-        session for session in sessions
-        if str(session.get("id") or "") in holdout
+        session for session in sessions if str(session.get("id") or "") in holdout
     ]
     shipped_weights = {
         source.category: float(source.weight)
@@ -373,24 +372,18 @@ def tune(
             escalation_recall=earned["escalation_recall"],
             eligible=earned["eligible"],
             refused_reason=earned["refused_reason"],
-            holdout_objective=(
-                scored["objective"] if scored is not None else None
-            ),
+            holdout_objective=(scored["objective"] if scored is not None else None),
             holdout_recipe_hit_rate=(
                 scored["recipe_hit_rate"] if scored is not None else None
             ),
             holdout_injected_chars_per_turn=(
-                scored["injected_chars_per_turn"]
-                if scored is not None
-                else None
+                scored["injected_chars_per_turn"] if scored is not None else None
             ),
             holdout_char_efficiency=(
                 scored["char_efficiency"] if scored is not None else None
             ),
             holdout_escalation_precision=(
-                scored["escalation_precision"]
-                if scored is not None
-                else None
+                scored["escalation_precision"] if scored is not None else None
             ),
             holdout_escalation_recall=(
                 scored["escalation_recall"] if scored is not None else None
@@ -416,7 +409,9 @@ def tune(
                     max(loop_threshold),
                     is_int=True,
                 ),
-                _Dimension("weight_factor", min(weight_factors), max(weight_factors)),
+                _Dimension(
+                    "weight_factor", min(weight_factors), max(weight_factors)
+                ),
             ),
             categories=tuple(weight_categories),
             budget=max(1, int(evaluations)),
@@ -509,7 +504,7 @@ def tune(
                 ""
                 if holdout
                 else "no holdout named: every session was calibration, and the "
-                     "chosen point was selected on the sessions it reports"
+                "chosen point was selected on the sessions it reports"
             ),
         },
         "search": {
@@ -597,7 +592,11 @@ def _parzen_log_density(
     for position, dimension in enumerate(dimensions):
         values = [float(point[position]) for point in observations]
         span = max(values) - min(values) if len(values) > 1 else dimension.width()
-        bandwidth = max(span / max(1.0, float(len(values) - 1)) * 0.75, dimension.width() * 0.02, 1e-6)
+        bandwidth = max(
+            span / max(1.0, float(len(values) - 1)) * 0.75,
+            dimension.width() * 0.02,
+            1e-6,
+        )
         density = 0.0
         for value in values:
             distance = (float(sample[position]) - value) / bandwidth
@@ -652,9 +651,9 @@ def _tpe_propose(
     best_score = None
     for index in range(_TPE_CANDIDATES):
         candidate = sample(index % 2 == 0)
-        score = _parzen_log_density(candidate, good, dimensions) - _parzen_log_density(
-            candidate, rest, dimensions
-        )
+        score = _parzen_log_density(
+            candidate, good, dimensions
+        ) - _parzen_log_density(candidate, rest, dimensions)
         if best_score is None or score > best_score:
             best_point, best_score = candidate, score
     return best_point or [
@@ -707,7 +706,10 @@ def _bayesian_search(
     report saying "the search found this" can be checked by anyone but the
     machine that found it.
     """
-    rng = random.Random(seed)
+    # The proposal order is drawn, not secret: the docstring above fixes it by
+    # seed so that a report can be checked by someone other than the machine
+    # that wrote it.
+    rng = random.Random(seed)  # nosec B311
     seen: List[Tuple[List[float], float]] = []
     points: List[_Point] = []
 
@@ -724,7 +726,7 @@ def _bayesian_search(
     def evaluate(values: Sequence[float], index: int) -> _Point:
         by_name = {
             dimension.name: value
-            for dimension, value in zip(dimensions, values)
+            for dimension, value in zip(dimensions, values, strict=True)
         }
         factor = float(by_name.get("weight_factor", 1.0))
         point = measure(
@@ -754,9 +756,9 @@ def _bayesian_search(
             # point it has already seen, the space it is modelling has run
             # out, and a uniform draw is the honest next measurement.
             attempts = 0
-            while any(
-                _same_point(values, known) for known, _ in seen
-            ) and attempts < 5:
+            while (
+                any(_same_point(values, known) for known, _ in seen) and attempts < 5
+            ):
                 values = _tpe_propose(dimensions, seen, rng)
                 attempts += 1
             if any(_same_point(values, known) for known, _ in seen):
@@ -769,7 +771,9 @@ def _same_point(left: Sequence[float], right: Sequence[float]) -> bool:
     """Whether two samples are the same point of the space."""
     if len(left) != len(right):
         return False
-    return all(abs(float(a) - float(b)) < 1e-9 for a, b in zip(left, right))
+    return all(
+        abs(float(a) - float(b)) < 1e-9 for a, b in zip(left, right, strict=True)
+    )
 
 
 def _factor_combos(
@@ -796,9 +800,9 @@ def _factor_combos(
     if not categories:
         return [{}]
     if shared:
-        return [{category: factor for category in categories} for factor in factors]
+        return [dict.fromkeys(categories, factor) for factor in factors]
     return [
-        dict(zip(categories, combo))
+        dict(zip(categories, combo, strict=True))
         for combo in itertools.product(factors, repeat=len(categories))
     ]
 
@@ -818,16 +822,18 @@ def _point_report(point: _Point) -> Dict[str, Any]:
         "escalation_recall": point.escalation_recall,
         "eligible": point.eligible,
         "refused_reason": point.refused_reason,
-        "holdout": {
-            "objective": point.holdout_objective,
-            "recipe_hit_rate": point.holdout_recipe_hit_rate,
-            "injected_chars_per_turn": point.holdout_injected_chars_per_turn,
-            "char_efficiency": point.holdout_char_efficiency,
-            "escalation_precision": point.holdout_escalation_precision,
-            "escalation_recall": point.holdout_escalation_recall,
-        }
-        if point.holdout_objective is not None
-        else None,
+        "holdout": (
+            {
+                "objective": point.holdout_objective,
+                "recipe_hit_rate": point.holdout_recipe_hit_rate,
+                "injected_chars_per_turn": point.holdout_injected_chars_per_turn,
+                "char_efficiency": point.holdout_char_efficiency,
+                "escalation_precision": point.holdout_escalation_precision,
+                "escalation_recall": point.holdout_escalation_recall,
+            }
+            if point.holdout_objective is not None
+            else None
+        ),
     }
 
 
@@ -867,32 +873,45 @@ def _holdout_deltas(chosen: _Point, baseline: _Point) -> Optional[Dict[str, Any]
     reader who sees ``0.0`` in a holdout column reads a measured absence, and
     what they should read is that nobody measured.
     """
-    if chosen.holdout_objective is None or baseline.holdout_objective is None:
-        return None
-    return {
-        "objective": round(
-            chosen.holdout_objective - baseline.holdout_objective, 6
-        ),
-        "recipe_hit_rate": round(
-            chosen.holdout_recipe_hit_rate - baseline.holdout_recipe_hit_rate, 4
-        ),
-        "injected_chars_per_turn": round(
-            chosen.holdout_injected_chars_per_turn
-            - baseline.holdout_injected_chars_per_turn,
-            2,
-        ),
-        "char_efficiency": round(
-            chosen.holdout_char_efficiency - baseline.holdout_char_efficiency, 4
-        ),
-        "escalation_precision": round(
-            chosen.holdout_escalation_precision
-            - baseline.holdout_escalation_precision,
+    columns = (
+        ("objective", chosen.holdout_objective, baseline.holdout_objective, 6),
+        (
+            "recipe_hit_rate",
+            chosen.holdout_recipe_hit_rate,
+            baseline.holdout_recipe_hit_rate,
             4,
         ),
-        "escalation_recall": round(
-            chosen.holdout_escalation_recall - baseline.holdout_escalation_recall, 4
+        (
+            "injected_chars_per_turn",
+            chosen.holdout_injected_chars_per_turn,
+            baseline.holdout_injected_chars_per_turn,
+            2,
         ),
-    }
+        (
+            "char_efficiency",
+            chosen.holdout_char_efficiency,
+            baseline.holdout_char_efficiency,
+            4,
+        ),
+        (
+            "escalation_precision",
+            chosen.holdout_escalation_precision,
+            baseline.holdout_escalation_precision,
+            4,
+        ),
+        (
+            "escalation_recall",
+            chosen.holdout_escalation_recall,
+            baseline.holdout_escalation_recall,
+            4,
+        ),
+    )
+    deltas: Dict[str, float] = {}
+    for name, mine, theirs, digits in columns:
+        if mine is None or theirs is None:
+            return None
+        deltas[name] = round(mine - theirs, digits)
+    return deltas
 
 
 def _markdown(result: Dict[str, Any]) -> str:
@@ -928,7 +947,7 @@ def _markdown(result: Dict[str, Any]) -> str:
             f" and `escalation recall ≥ {grid['recall_floor']}`."
             if grid.get("recall_floor")
             else " (no recall floor: a point may meet the precision floor by "
-                 "escalating on nothing)."
+            "escalating on nothing)."
         ),
         "",
         "## Chosen point",
@@ -1000,7 +1019,9 @@ def _markdown(result: Dict[str, Any]) -> str:
 
 
 def _write_tuned_policy(
-    config: AgenticKnowledgeConfig, result: Dict[str, Any], report_path: Optional[str]
+    config: AgenticKnowledgeConfig,
+    result: Dict[str, Any],
+    report_path: Optional[str],
 ) -> str:
     """
     Write the chosen point next to the report, as a policy the operator can read.
@@ -1046,7 +1067,9 @@ def _write_tuned_policy(
         "deltas_against_shipped": result.get("deltas") or {},
         "weights": chosen.get("weights") or {},
     }
-    target.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+    target.write_text(
+        json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
+    )
     return str(target)
 
 
@@ -1060,9 +1083,7 @@ def build_parser() -> argparse.ArgumentParser:
             "the policy is asked to earn."
         ),
     )
-    parser.add_argument(
-        "--dataset", required=True, help="Path to the eval JSON."
-    )
+    parser.add_argument("--dataset", required=True, help="Path to the eval JSON.")
     parser.add_argument(
         "--config", default=None, help="Path to a policy JSON; the shipped one."
     )

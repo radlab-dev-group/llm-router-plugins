@@ -1,13 +1,8 @@
 """Whole documentation files travel through SSE's multipart upload contract."""
 
 import dataclasses
-import pathlib
-import sys
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import (
     FakeRedis,
     FakeSSE,
@@ -16,6 +11,7 @@ from agentic_knowledge_support import (
     knowledge_masking_config,
     stream_message,
 )
+
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.worker import (
     KnowledgeIndexWorker,
 )

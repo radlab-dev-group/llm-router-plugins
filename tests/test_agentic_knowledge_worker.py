@@ -9,18 +9,14 @@ and then dropped with a log; it never stalls the group.
 """
 
 import dataclasses
+import datetime
 import json
 import logging
 import sys
 import time
-import datetime
-import pathlib
 import types
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import (
     FakeRedis,
     FakeSSE,
@@ -30,6 +26,9 @@ from agentic_knowledge_support import (
     stream_message,
 )
 
+from llm_router_plugins.cli.plugins.utils.agentic_knowledge import (
+    worker as worker_cli,
+)
 from llm_router_plugins.cli.plugins.utils.agentic_knowledge.worker import (
     KnowledgeIndexWorker,
     _engine_client,
@@ -37,9 +36,6 @@ from llm_router_plugins.cli.plugins.utils.agentic_knowledge.worker import (
     _reading_connection,
     _require_settings,
     _verify_model_names,
-)
-from llm_router_plugins.cli.plugins.utils.agentic_knowledge import (
-    worker as worker_cli,
 )
 from llm_router_plugins.utils.knowledge.agentic_knowledge.documents import (
     KIND_SESSION_ARCHIVE,

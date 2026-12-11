@@ -43,7 +43,14 @@ EXTRA_SCOPED = {
 
 
 def _module_level_imports(path):
-    """Yield the top-level module names *path* imports when imported."""
+    """
+    Yield the top-level module names *path* imports when imported.
+
+    A top-level ``if TYPE_CHECKING:`` block is not walked into.  An import
+    under it never executes, so it names a type for a checker and not a
+    dependency for an installer — which is how a module reaches for a type
+    that only the application shipping these plugins defines.
+    """
     tree = ast.parse(path.read_text(), filename=str(path))
     for node in tree.body:
         if isinstance(node, ast.Import):
@@ -78,11 +85,14 @@ def declared():
     """Every package name the distribution can install."""
     required = _setup_keyword("install_requires")
     extras = _setup_keyword("extras_require")
-    names = set()
-    for spec in list(required) + [
-        spec for group in extras.values() for spec in group
-    ]:
-        names.add(_distribution_name(spec))
+    names = {_distribution_name(spec) for spec in required}
+    for group_name, group in extras.items():
+        # ``dev`` installs the test runner and the tools CI gates on, none of
+        # which a module may import: it stays out of the set a bare import is
+        # checked against, so adding a tool cannot license it as a dependency.
+        if group_name == "dev":
+            continue
+        names.update(_distribution_name(spec) for spec in group)
     return {
         "required": {_distribution_name(spec) for spec in required},
         "all": names,
@@ -100,8 +110,6 @@ def _top_level(name):
 def test_a_module_imports_only_declared_dependencies(module, declared):
     """No module reaches for a package the distribution cannot install."""
     relative = module.relative_to(PACKAGE).as_posix()
-    if relative == "utils/pipeline.py":
-        pytest.skip("imports the internal, non-shipped llm_router_api")
     allowed = set()
     for prefix, provided in EXTRA_SCOPED.items():
         if relative.startswith(prefix + "/") or relative == prefix:

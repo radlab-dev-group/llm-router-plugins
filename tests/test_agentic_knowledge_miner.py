@@ -9,13 +9,8 @@ count, not a document.  A compaction turn archives its window instead.
 """
 
 import json
-import sys
-import pathlib
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-
 from agentic_knowledge_support import (
     FAILING,
     GREEN,
@@ -587,6 +582,7 @@ def test_an_envelope_still_writes_a_recipe_alongside():
 
 # ------------------------------------------------------------ verification --
 
+
 @pytest.mark.parametrize(
     ("command", "expected"),
     [
@@ -672,15 +668,20 @@ def test_a_successful_verification_counts_beyond_the_test_mode():
     )
     assert miner._is_successful_verification(test_green, turn) is True
     # Not succeeded, or not a command at all, is never a verification.
-    assert miner._is_successful_verification(
-        replace(test_green, succeeded=False), turn
-    ) is False
-    assert miner._is_successful_verification(
-        replace(test_green, kind=EVIDENCE_PATCH), turn
-    ) is False
+    assert (
+        miner._is_successful_verification(replace(test_green, succeeded=False), turn)
+        is False
+    )
+    assert (
+        miner._is_successful_verification(
+            replace(test_green, kind=EVIDENCE_PATCH), turn
+        )
+        is False
+    )
 
 
 # ------------------------------------------------- new knowledge kinds ------
+
 
 def test_task_solution_is_mined_when_enabled_and_the_task_verified():
     """An enabled miner keeps the whole task, not only the one fix."""
@@ -688,9 +689,7 @@ def test_task_solution_is_mined_when_enabled_and_the_task_verified():
     result = miner.mine(CodexAgentAdapter().parse(codex_payload(recipe_items())))
     kinds = [event.kind for event in result.events]
     assert KIND_RECIPE in kinds
-    task = next(
-        event for event in result.events if event.kind == KIND_TASK_SOLUTION
-    )
+    task = next(event for event in result.events if event.kind == KIND_TASK_SOLUTION)
     meta, body = parse_document_text(task.text)
     assert meta.kind == KIND_TASK_SOLUTION
     assert "Solution diff:" in body

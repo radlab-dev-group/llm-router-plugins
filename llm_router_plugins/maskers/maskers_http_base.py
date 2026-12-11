@@ -1,5 +1,5 @@
 from abc import ABC
-from typing import Dict, Tuple, Any
+from typing import Any, Dict, Tuple
 
 from llm_router_plugins.plugin_interface import HttpPluginInterface
 

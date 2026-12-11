@@ -45,7 +45,6 @@ produces the same score.
 
 import math
 import re
-
 from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from llm_router_plugins.utils.routing.agentic_routing.codex.config import (
@@ -232,7 +231,7 @@ class CodexModeScorer:
         blocked: Tuple[Tuple[int, int], ...],
     ) -> ModeScore:
         plan = self._mode_plan(mode)
-        candidates = []
+        candidates: List[SignalMatch] = []
 
         def allowed(start, end):
             return start < end and not any(
@@ -256,18 +255,18 @@ class CodexModeScorer:
                     break
                 start = found + 1
         for pattern in plan.patterns:
-            for match in pattern.finditer(text):
-                if allowed(match.start(), match.end()):
+            for hit in pattern.finditer(text):
+                if allowed(hit.start(), hit.end()):
                     candidates.append(
                         SignalMatch(
                             "pattern:" + pattern.pattern,
-                            match.start(),
-                            match.end(),
+                            hit.start(),
+                            hit.end(),
                             self._weights["pattern"],
                         )
                     )
                     break
-        accepted = []
+        accepted: List[SignalMatch] = []
         used = set()
         for match in sorted(
             (
@@ -385,7 +384,9 @@ class CodexModeScorer:
         )
 
     @classmethod
-    def _mode_signals(cls, mode: CodexMode, default_weights) -> _ModePlan:
+    def _mode_signals(
+        cls, mode: CodexMode, default_weights: Dict[str, float]
+    ) -> _ModePlan:
         """
         Prepare the literals and the compiled patterns of *mode*.
 
