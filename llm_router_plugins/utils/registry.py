@@ -4,6 +4,9 @@ Central registry for util plugins.
 
 from typing import Any, Dict, Optional
 
+from llm_router_plugins.utils.codex_mcp.plugin import (
+    CodexMcpCompatPlugin,
+)
 from llm_router_plugins.utils.knowledge.agentic_knowledge import (
     AgenticKnowledgePlugin,
 )
@@ -26,6 +29,7 @@ MAIN_UTILS_REGISTRY = {
     AgenticKnowledgePlugin.name: AgenticKnowledgePlugin,
     ClaudeCodeRoutingPlugin.name: ClaudeCodeRoutingPlugin,
     CodexRoutingPlugin.name: CodexRoutingPlugin,
+    CodexMcpCompatPlugin.name: CodexMcpCompatPlugin,
     SimpleSemanticRoutingPlugin.name: SimpleSemanticRoutingPlugin,
     SemanticBiEncoderRoutingPlugin.name: SemanticBiEncoderRoutingPlugin,
 }
