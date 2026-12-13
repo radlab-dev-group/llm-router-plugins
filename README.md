@@ -367,6 +367,36 @@ README](llm_router_plugins/utils/knowledge/agentic_knowledge/README.md).
 **Operator guides** — [English](docs/knowledge-base.en.md) and [Polski](docs/knowledge-base.pl.md): how a collection is
 named, what a read costs, how documentation is classified, and what to do when a search comes back empty.
 
+### 2.7.6 Codex MCP tool compatibility (`codex_mcp_compat`)
+
+The **Codex MCP compatibility plugin** (`codex_mcp_compat`, `utils/codex_mcp/`) is the
+utility that sits *beside* the Codex routing plugin and makes its traffic work against a
+local backend. The Codex CLI sends the tools of its connected MCP servers as
+`type: "namespace"` tool groups in the Responses API request — a shape OpenAI's endpoint
+and the CLI agree on — while llama.cpp, vLLM and Ollama understand only the flat
+`type: "function"` definition, and the call that comes back has to carry the identity the
+CLI declared or it never reaches the MCP server. `apply()` flattens every namespace into
+`<namespace>__<tool>` function tools and stashes the flat → `(namespace, name)` mapping
+under the internal `_mcp_tool_mapping` payload key, which the router lifts into its
+per-request scope; on the way back the `function_call` identities are restored — a
+non-streaming body whole, and a stream event by event (`response.output_item.*` and the
+`response` snapshot of `response.completed`) — each restored call carrying its original
+`name` plus a separate `namespace` field, `call_id` untouched. Everything fails open: a
+request without namespace tools comes back the very same object it went in as, and a
+restore that cannot be performed leaves the names the backend echoed. The response phase
+lives on `UtilsPipeline` (`restore_response` / `rewrite_stream_event`), which the
+router's endpoint and its SSE filter call. Enable it by listing it in
+`LLM_ROUTER_UTILS_PLUGINS_PIPELINE` after the routing plugins — listing it is
+the switch, and the plugin's construction logs the resolved state.
+`LLM_ROUTER_CODEX_MCP_ENABLED` (default `true`) is the off switch for a
+deployment that wants the plugin loaded but dormant;
+`LLM_ROUTER_CODEX_MCP_SEPARATOR` (default `__`) sets the flatten join. With
+the layer active, a request without namespace tools passes through untouched.
+
+**Full documentation** — the flatten/restore library, the mapping contract with the
+router, the wiring and the verification recipe — lives in the
+[Codex MCP compatibility README](llm_router_plugins/utils/codex_mcp/README.md).
+
 ---
 
 ## 3. Pipelines
