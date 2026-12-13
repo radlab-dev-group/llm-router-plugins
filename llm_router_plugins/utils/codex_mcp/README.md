@@ -48,6 +48,7 @@ rather than raising.
 | Piece            | Role                                                                            |
 | ---------------- | ------------------------------------------------------------------------------- |
 | `compat.py`      | the library: flatten, restore, the mapping and its plain-dict wire form          |
+| `config.py`      | the two environment variables — the switch and the separator — read at construction |
 | `plugin.py`      | `CodexMcpCompatPlugin` — the `apply()` hook plus the two response hooks          |
 | `registry.py`    | the plugin under the name `codex_mcp_compat` in `MAIN_UTILS_REGISTRY`            |
 | `pipeline.py`    | `UtilsPipeline.restore_response()` / `.rewrite_stream_event()` — the response phase |
@@ -71,21 +72,36 @@ the plugin never imports the host. The router spells the same key string in
    export LLM_ROUTER_UTILS_PLUGINS_PIPELINE="agentic_routing_codex,codex_mcp_compat"
    ```
 
-3. The router side is the response leg: the endpoint restores a
+3. The layer's own switch goes on — the plugin loads with the pipeline but
+   stays inert until then:
+
+   ```bash
+   export LLM_ROUTER_CODEX_MCP_ENABLED="true"
+   ```
+
+4. The router side is the response leg: the endpoint restores a
    non-streaming body after its response conversion, and a stream — which is
    what the Codex CLI sends by default — passes through an SSE filter built
    from the same per-request mapping. Both hooks exist in `llm-router`
    (`EndpointWithHttpRequestI._restore_mcp_tool_identities`,
    `core/sse_rewriter.py`, `core/stream_handler.py`).
-4. The backend serves the Responses API (`POST /v1/responses`) and the models
+5. The backend serves the Responses API (`POST /v1/responses`) and the models
    config declares `tool_calling: true` for it.
 
-There is no separate on/off switch: a request that carries no
-`"namespace"` tool is returned by `apply()` untouched, so the layer costs one
-scan of the tool list on every request and engages by itself when a Codex
-session with MCP servers arrives. A failover replay is safe because the
-flatten only touches `"namespace"` entries — re-flattening an already flat
-payload is a no-op.
+A failover replay is safe because the flatten only touches `"namespace"`
+entries — re-flattening an already flat payload is a no-op.
+
+## The two environment variables
+
+| Variable                         | Default | Meaning                                                                                                   |
+| -------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `LLM_ROUTER_CODEX_MCP_ENABLED`   | `false` | Master switch of the flatten/restore layer, read once at plugin construction. `1/0`, `true/false`, `yes/no`, `on/off`; an unrecognized value is logged and read as off. |
+| `LLM_ROUTER_CODEX_MCP_SEPARATOR` | `__`    | The join between a namespace and a tool name when flattening; blank falls back to `__`.                     |
+
+The plugin loads with the pipeline but stays inert until the switch is on — a
+deployment turns it on per router, not per request.  With it on, the layer
+engages by itself: a request that carries no `"namespace"` tool is still
+returned by `apply()` untouched, so the cost is one scan of the tool list.
 
 ## Verifying against real traffic
 

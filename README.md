@@ -386,8 +386,11 @@ request without namespace tools comes back the very same object it went in as, a
 restore that cannot be performed leaves the names the backend echoed. The response phase
 lives on `UtilsPipeline` (`restore_response` / `rewrite_stream_event`), which the
 router's endpoint and its SSE filter call. Enable it by listing it in
-`LLM_ROUTER_UTILS_PLUGINS_PIPELINE` after the routing plugins — there is no separate
-flag: the layer engages by itself when a namespace tool appears.
+`LLM_ROUTER_UTILS_PLUGINS_PIPELINE` after the routing plugins and turning the
+plugin's own switch on — `LLM_ROUTER_CODEX_MCP_ENABLED`, off by default, so the
+plugin loads with the pipeline but stays inert until a deployment turns it on;
+`LLM_ROUTER_CODEX_MCP_SEPARATOR` sets the flatten join (default `__`). With the
+switch on, the layer engages by itself when a namespace tool appears.
 
 **Full documentation** — the flatten/restore library, the mapping contract with the
 router, the wiring and the verification recipe — lives in the

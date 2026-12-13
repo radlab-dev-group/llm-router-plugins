@@ -24,6 +24,13 @@ from llm_router_plugins.utils.codex_mcp.compat import (
     restore_response,
     restore_stream_event,
 )
+from llm_router_plugins.utils.codex_mcp.config import (
+    CODEX_MCP_PREFIX,
+    ENABLED_ENV,
+    SEPARATOR_ENV,
+    enabled_from_env,
+    separator_from_env,
+)
 from llm_router_plugins.utils.codex_mcp.plugin import CodexMcpCompatPlugin
 from llm_router_plugins.utils.pipeline import UtilsPipeline
 from llm_router_plugins.utils.registry import MAIN_UTILS_REGISTRY
@@ -65,6 +72,19 @@ def _function_call(name: str, call_id: str = "call_1") -> dict:
         "name": name,
         "arguments": "{}",
     }
+
+
+@pytest.fixture(autouse=True)
+def _layer_switch_on(monkeypatch):
+    """The switch the plugin reads: on, so every test runs the layer.
+
+    The plugin defaults to off — a deployment turns it on — and the variable
+    is the operator's: a shell that exports it would otherwise decide whether
+    these tests flatten or pass through.  The dormant-by-default test clears
+    it again.
+    """
+    monkeypatch.setenv(ENABLED_ENV, "true")
+    monkeypatch.delenv(SEPARATOR_ENV, raising=False)
 
 
 # ---------------------------------------------------------------- flatten --
@@ -317,6 +337,55 @@ def test_mapping_from_plain_skips_garbage():
     assert MCPToolMapping.from_plain(None).tools == {}
 
 
+# --------------------------------------------------------------- config --
+
+
+def test_config_env_names_are_the_exported_contract():
+    """The names the router's run scripts export."""
+    assert CODEX_MCP_PREFIX == "LLM_ROUTER_CODEX_MCP_"
+    assert ENABLED_ENV == "LLM_ROUTER_CODEX_MCP_ENABLED"
+    assert SEPARATOR_ENV == "LLM_ROUTER_CODEX_MCP_SEPARATOR"
+
+
+def test_enabled_defaults_to_off(monkeypatch):
+    monkeypatch.delenv(ENABLED_ENV, raising=False)
+
+    assert enabled_from_env() is False
+
+
+def test_enabled_reads_the_word_tables(monkeypatch):
+    for value in ("1", "true", "yes", "on", "TRUE", " On "):
+        monkeypatch.setenv(ENABLED_ENV, value)
+        assert enabled_from_env() is True
+
+    for value in ("0", "false", "no", "off"):
+        monkeypatch.setenv(ENABLED_ENV, value)
+        assert enabled_from_env() is False
+
+
+def test_enabled_unrecognized_is_read_as_off(monkeypatch, caplog):
+    monkeypatch.setenv(ENABLED_ENV, "maybe")
+
+    with caplog.at_level(logging.WARNING):
+        assert enabled_from_env(logger=logging.getLogger("codex_mcp")) is False
+
+    assert ENABLED_ENV in caplog.text
+    assert "maybe" in caplog.text
+
+
+def test_separator_defaults_to_the_double_underscore(monkeypatch):
+    monkeypatch.delenv(SEPARATOR_ENV, raising=False)
+    assert separator_from_env() == "__"
+
+    monkeypatch.setenv(SEPARATOR_ENV, "   ")
+    assert separator_from_env() == "__"
+
+
+def test_separator_reads_what_the_operator_set(monkeypatch):
+    monkeypatch.setenv(SEPARATOR_ENV, ".")
+    assert separator_from_env() == "."
+
+
 # --------------------------------------------------------------- plugin --
 
 
@@ -350,6 +419,27 @@ def test_plugin_apply_without_tools_returns_same_object():
 
     assert plugin.apply(payload) is payload
     assert plugin.apply("not a dict") == "not a dict"
+
+
+def test_plugin_is_dormant_unless_the_switch_is_on(monkeypatch):
+    monkeypatch.delenv(ENABLED_ENV, raising=False)
+    plugin = CodexMcpCompatPlugin()
+    payload = {"model": "auto_codex", "tools": [_namespace("docs", "search")]}
+
+    assert plugin.apply(payload) is payload
+    assert MCP_TOOL_MAPPING_PAYLOAD_KEY not in payload
+
+
+def test_plugin_apply_uses_the_separator_from_the_environment(monkeypatch):
+    monkeypatch.setenv(SEPARATOR_ENV, "_")
+    plugin = CodexMcpCompatPlugin()
+
+    result = plugin.apply({"tools": [_namespace("docs", "search")]})
+
+    assert result["tools"][0]["name"] == "docs_search"
+    assert result[MCP_TOOL_MAPPING_PAYLOAD_KEY] == {
+        "docs_search": ["docs", "search"]
+    }
 
 
 def test_plugin_apply_logs_the_summary(caplog):

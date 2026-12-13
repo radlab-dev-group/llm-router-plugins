@@ -20,9 +20,20 @@ is returned untouched, and a restore it cannot perform leaves the names as
 they are — the compatibility layer degrades to "the CLI sees flat names",
 never to a failed request.
 
+The layer has its own switch: ``LLM_ROUTER_CODEX_MCP_ENABLED`` (default off)
+decides whether ``apply`` flattens at all — off, the plugin loads with the
+pipeline and every payload comes back the very same object — and
+``LLM_ROUTER_CODEX_MCP_SEPARATOR`` (default ``__``) the join the flatten
+uses.  Both are read once, at construction, by
+:mod:`~llm_router_plugins.utils.codex_mcp.config`.
+
 Example
 -------
 ::
+
+    import os
+
+    os.environ["LLM_ROUTER_CODEX_MCP_ENABLED"] = "true"
 
     plugin = CodexMcpCompatPlugin(logger)
     payload, = (plugin.apply({"tools": [
@@ -46,6 +57,10 @@ from llm_router_plugins.utils.codex_mcp.compat import (
     restore_response,
     restore_stream_event,
 )
+from llm_router_plugins.utils.codex_mcp.config import (
+    enabled_from_env,
+    separator_from_env,
+)
 
 __all__ = ["CodexMcpCompatPlugin"]
 
@@ -59,7 +74,12 @@ class CodexMcpCompatPlugin(PluginInterface):
 
     def __init__(self, logger: Optional[logging.Logger] = None) -> None:
         """
-        Create the plugin.
+        Create the plugin and read its environment configuration.
+
+        The two variables are read once, here: ``LLM_ROUTER_CODEX_MCP_ENABLED``
+        (default off) decides whether ``apply`` flattens at all, and
+        ``LLM_ROUTER_CODEX_MCP_SEPARATOR`` (default ``__``) the join the
+        flatten uses.  A running router picks up a change only on restart.
 
         Parameters
         ----------
@@ -67,6 +87,8 @@ class CodexMcpCompatPlugin(PluginInterface):
             Logger for the flatten summary and the duplicate warning.
         """
         super().__init__(logger=logger)
+        self._enabled = enabled_from_env(logger=logger)
+        self._separator = separator_from_env()
 
     def apply(
         self,
@@ -76,6 +98,10 @@ class CodexMcpCompatPlugin(PluginInterface):
     ) -> Any:
         """
         Flatten the namespace tools of a Responses API request.
+
+        With the switch off — ``LLM_ROUTER_CODEX_MCP_ENABLED``, default off —
+        every payload is returned unchanged: the plugin loads with the
+        pipeline and stays dormant until a deployment turns the layer on.
 
         Parameters
         ----------
@@ -99,6 +125,9 @@ class CodexMcpCompatPlugin(PluginInterface):
         ------
         None
         """
+        if not self._enabled:
+            return payload
+
         if not isinstance(payload, dict):
             return payload
 
@@ -106,7 +135,7 @@ class CodexMcpCompatPlugin(PluginInterface):
             return payload
 
         try:
-            result, mapping = flatten_mcp_tools(payload)
+            result, mapping = flatten_mcp_tools(payload, separator=self._separator)
         except Exception:
             if self._logger:
                 self._logger.exception(
