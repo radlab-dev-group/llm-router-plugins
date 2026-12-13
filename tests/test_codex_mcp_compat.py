@@ -78,10 +78,9 @@ def _function_call(name: str, call_id: str = "call_1") -> dict:
 def _layer_switch_on(monkeypatch):
     """The switch the plugin reads: on, so every test runs the layer.
 
-    The plugin defaults to off — a deployment turns it on — and the variable
-    is the operator's: a shell that exports it would otherwise decide whether
-    these tests flatten or pass through.  The dormant-by-default test clears
-    it again.
+    The plugin defaults to on, but the variable is the operator's: a shell
+    that exports ``false`` would otherwise decide whether these tests flatten
+    or pass through.  The dormant test turns it off again.
     """
     monkeypatch.setenv(ENABLED_ENV, "true")
     monkeypatch.delenv(SEPARATOR_ENV, raising=False)
@@ -347,10 +346,10 @@ def test_config_env_names_are_the_exported_contract():
     assert SEPARATOR_ENV == "LLM_ROUTER_CODEX_MCP_SEPARATOR"
 
 
-def test_enabled_defaults_to_off(monkeypatch):
+def test_enabled_defaults_to_on(monkeypatch):
     monkeypatch.delenv(ENABLED_ENV, raising=False)
 
-    assert enabled_from_env() is False
+    assert enabled_from_env() is True
 
 
 def test_enabled_reads_the_word_tables(monkeypatch):
@@ -363,11 +362,11 @@ def test_enabled_reads_the_word_tables(monkeypatch):
         assert enabled_from_env() is False
 
 
-def test_enabled_unrecognized_is_read_as_off(monkeypatch, caplog):
+def test_enabled_unrecognized_is_read_as_on(monkeypatch, caplog):
     monkeypatch.setenv(ENABLED_ENV, "maybe")
 
     with caplog.at_level(logging.WARNING):
-        assert enabled_from_env(logger=logging.getLogger("codex_mcp")) is False
+        assert enabled_from_env(logger=logging.getLogger("codex_mcp")) is True
 
     assert ENABLED_ENV in caplog.text
     assert "maybe" in caplog.text
@@ -421,13 +420,31 @@ def test_plugin_apply_without_tools_returns_same_object():
     assert plugin.apply("not a dict") == "not a dict"
 
 
-def test_plugin_is_dormant_unless_the_switch_is_on(monkeypatch):
-    monkeypatch.delenv(ENABLED_ENV, raising=False)
+def test_plugin_is_dormant_when_the_switch_is_off(monkeypatch):
+    monkeypatch.setenv(ENABLED_ENV, "false")
     plugin = CodexMcpCompatPlugin()
     payload = {"model": "auto_codex", "tools": [_namespace("docs", "search")]}
 
     assert plugin.apply(payload) is payload
     assert MCP_TOOL_MAPPING_PAYLOAD_KEY not in payload
+
+
+def test_plugin_construction_logs_the_active_state(caplog):
+    with caplog.at_level(logging.INFO):
+        CodexMcpCompatPlugin(logger=logging.getLogger("codex_mcp"))
+
+    assert "codex_mcp_compat: active" in caplog.text
+    assert "separator '__'" in caplog.text
+
+
+def test_plugin_construction_logs_the_dormant_state(monkeypatch, caplog):
+    monkeypatch.setenv(ENABLED_ENV, "false")
+
+    with caplog.at_level(logging.INFO):
+        CodexMcpCompatPlugin(logger=logging.getLogger("codex_mcp"))
+
+    assert "codex_mcp_compat: dormant" in caplog.text
+    assert ENABLED_ENV in caplog.text
 
 
 def test_plugin_apply_uses_the_separator_from_the_environment(monkeypatch):

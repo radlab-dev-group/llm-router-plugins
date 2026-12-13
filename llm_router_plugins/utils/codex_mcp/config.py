@@ -4,16 +4,17 @@ The environment configuration of the Codex MCP compatibility plugin.
 Two variables under the plugin's own prefix decide whether the flatten/restore
 layer runs and how it names the tools it flattens:
 
-* ``LLM_ROUTER_CODEX_MCP_ENABLED`` — the master switch, **off by default**.
-  A deployment lists ``codex_mcp_compat`` in
-  ``LLM_ROUTER_UTILS_PLUGINS_PIPELINE`` to load the plugin, and turns the
-  switch on to let it run; with the switch off, ``apply`` returns every
-  payload the very same object it was handed and the layer is loaded and
-  dormant.  Booleans accept ``1/0``, ``true/false``, ``yes/no``, ``on/off``
-  in any case — the vocabulary of
+* ``LLM_ROUTER_CODEX_MCP_ENABLED`` — the off switch, **on by default**.
+  Listing ``codex_mcp_compat`` in ``LLM_ROUTER_UTILS_PLUGINS_PIPELINE``
+  turns the layer on — the pipeline list is the opt-in — and ``false``
+  here turns it back off without leaving the pipeline: the rollback that
+  does not touch the plugin list, for a deployment that wants the plugin
+  loaded but dormant.  With the switch off, ``apply`` returns every payload
+  the very same object it was handed.  Booleans accept ``1/0``,
+  ``true/false``, ``yes/no``, ``on/off`` in any case — the vocabulary of
   :mod:`llm_router_plugins.utils.config_primitives` — and an unrecognized
-  value is logged and read as off rather than raised, because a typo in a run
-  script must not take the router's pipeline down at construction.
+  value is logged and read as on rather than raised, because a typo in a
+  run script must not take the router's pipeline down at construction.
 * ``LLM_ROUTER_CODEX_MCP_SEPARATOR`` — the join between a namespace name and a
   tool name, default ``__``.  A deployment whose backend allow-list already
   knows ``docs_search``-style flat names can set ``_`` here and the mapping
@@ -39,7 +40,8 @@ from llm_router_plugins.utils.config_primitives import parse_boolean
 #: :mod:`llm_router_plugins.constants`).
 CODEX_MCP_PREFIX = f"{MAIN_ENV_PREFIX}CODEX_MCP_"
 
-#: The master switch: off unless the deployment turns the layer on.
+#: The off switch: the layer runs whenever the pipeline lists the plugin,
+#: and ``false`` here turns it back off.
 ENABLED_ENV = f"{CODEX_MCP_PREFIX}ENABLED"
 
 #: The join between a namespace name and a tool name.
@@ -48,7 +50,7 @@ SEPARATOR_ENV = f"{CODEX_MCP_PREFIX}SEPARATOR"
 
 def enabled_from_env(logger: Optional[logging.Logger] = None) -> bool:
     """
-    Read the master switch ``LLM_ROUTER_CODEX_MCP_ENABLED``.
+    Read the off switch ``LLM_ROUTER_CODEX_MCP_ENABLED``.
 
     Parameters
     ----------
@@ -58,22 +60,22 @@ def enabled_from_env(logger: Optional[logging.Logger] = None) -> bool:
     Returns
     -------
     bool
-        ``True`` when the flatten/restore layer runs.  Off when the variable
-        is unset, empty or blank; an unrecognized value is logged and read as
-        off.
+        ``True`` when the flatten/restore layer runs.  On when the variable
+        is unset, empty or blank — listing the plugin in the pipeline is the
+        opt-in —; an unrecognized value is logged and read as on.
     """
     raw = (os.environ.get(ENABLED_ENV) or "").strip()
     if not raw:
-        return False
+        return True
     parsed = parse_boolean(raw)
     if parsed is None:
         if logger:
             logger.warning(
-                "%s: unrecognized value %r — read as off",
+                "%s: unrecognized value %r — read as on",
                 ENABLED_ENV,
                 raw,
             )
-        return False
+        return True
     return parsed
 
 

@@ -72,12 +72,9 @@ the plugin never imports the host. The router spells the same key string in
    export LLM_ROUTER_UTILS_PLUGINS_PIPELINE="agentic_routing_codex,codex_mcp_compat"
    ```
 
-3. The layer's own switch goes on — the plugin loads with the pipeline but
-   stays inert until then:
-
-   ```bash
-   export LLM_ROUTER_CODEX_MCP_ENABLED="true"
-   ```
+3. The layer is active from here — listing the plugin was the switch.  The
+   off switch, `LLM_ROUTER_CODEX_MCP_ENABLED="false"`, turns it back off
+   without leaving the pipeline.
 
 4. The router side is the response leg: the endpoint restores a
    non-streaming body after its response conversion, and a stream — which is
@@ -95,13 +92,15 @@ entries — re-flattening an already flat payload is a no-op.
 
 | Variable                         | Default | Meaning                                                                                                   |
 | -------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
-| `LLM_ROUTER_CODEX_MCP_ENABLED`   | `false` | Master switch of the flatten/restore layer, read once at plugin construction. `1/0`, `true/false`, `yes/no`, `on/off`; an unrecognized value is logged and read as off. |
+| `LLM_ROUTER_CODEX_MCP_ENABLED`   | `true`    | Off switch — listing the plugin turns the layer on; `false` turns it back off without leaving the pipeline. `1/0`, `true/false`, `yes/no`, `on/off`; an unrecognized value is logged and read as on. |
 | `LLM_ROUTER_CODEX_MCP_SEPARATOR` | `__`    | The join between a namespace and a tool name when flattening; blank falls back to `__`.                     |
 
-The plugin loads with the pipeline but stays inert until the switch is on — a
-deployment turns it on per router, not per request.  With it on, the layer
-engages by itself: a request that carries no `"namespace"` tool is still
-returned by `apply()` untouched, so the cost is one scan of the tool list.
+Listing the plugin is the switch: it is active from the moment the pipeline
+lists it, and the construction logs the resolved state.  `false` is the off
+switch — a deployment that wants the plugin loaded but dormant, or is rolling
+the layer back without touching the pipeline list.  With the layer active, a
+request that carries no `"namespace"` tool is still returned by `apply()`
+untouched, so the cost is one scan of the tool list.
 
 ## Verifying against real traffic
 
